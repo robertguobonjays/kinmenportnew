@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V17</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V18</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -5975,6 +5975,247 @@ _st17.textContent = `
 .dc17 a b{font-size:15px}.dg17{margin-bottom:6px}.dg17 .h14{margin:10px 0 8px}.pn17{margin-left:10px;color:#46566a;font-size:15px;background:#eef3fb;border-radius:12px;padding:2px 12px}
 `;
 document.body.appendChild(_st17);
+
+/* ===================== V18：115/12/01 會議調整 ===================== */
+// ---------- 1. 移除內部行政（行政課、公務課功能未使用） ----------
+(() => {
+  const i = MODS.findIndex(m => m[0] === 'M09'); if (i >= 0) MODS.splice(i, 1);
+  const j = FEAT14.findIndex(f => f[0] === 'M09'); if (j >= 0) FEAT14.splice(j, 1);
+  const k = NAV14.findIndex(g => g[0] === '內部行政'); if (k >= 0) NAV14.splice(k, 1);
+  const g = NAV14.find(x => x[0] === '進出港作業'); if (g && !g[1].find(x => x[0] === 'closure')) g[1].splice(g[1].findIndex(x => x[0] === 'berthgrid') + 1, 0, ['closure', '碼頭管制']);
+  VM.closure = 'M02';
+  if (typeof PERM !== 'undefined') PERM.closure = '*';
+})();
+
+// ---------- 共用 ----------
+const RNOW18 = () => Date.now();
+const portBerths18 = () => S.berths.filter(b => b.port === CP15() && !b.noAssign);
+const ovl18 = (a0, a1, b0, b1) => a0 < b1 && a1 > b0;
+function closedAt18(bid, s0, s1, port) { return (S.closures || []).find(c => !c.ended && c.port === (port || CP15()) && c.berths.includes(bid) && ovl18(s0, s1, c.from, c.to)); }
+function affected18(c) {
+  return S.voyages.filter(v => ['通過', '待審'].includes(v.status) && !v.actualOut && c.berths.includes(v.berthId) && ovl18(v.actualIn || v.inTime, v.outTime, c.from, c.to))
+    .sort((a, b) => (a.actualIn || a.inTime) - (b.actualIn || b.inTime));
+}
+const cState18 = c => c.ended || c.to < RNOW18() ? ['已結束', 't-gray'] : c.from > RNOW18() ? ['未開始', 't-info'] : ['管制中', 't-no'];
+
+// ---------- 2. 船席視窗：「換別艘船」改為「移泊」 ----------
+const _bs18 = berthSheet;
+berthSheet = function (bid) {
+  _bs18(bid);
+  document.querySelectorAll('#modal button').forEach(b => { if (/換別艘船/.test(b.textContent)) b.remove(); else if (/換船席/.test(b.textContent)) b.textContent = '移泊'; });
+};
+
+// ---------- 3. 核准後退回修改（單號不變） ----------
+function ret18(vid) {
+  const v = voy(vid), s = ship(v.shipId);
+  modal(`退回修改　${esc(s.name)}`, `<div class="co15">
+    <div class="now15">單號 <b>${esc(v.code)}</b> 不變，業者修改後重送，再由港務處審核</div>
+    <label>退回原因</label><div class="chips" id="rt18">${['資料有誤', '需補正文件', '時間變更', '其他'].map((r, i) => `<button class="${i ? '' : 'on'}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${r}</button>`).join('')}</div>
+    <label>說明</label><input id="rt18t" placeholder="例：前吃水填錯，請更正">
+  </div>`, `<button class="btn lg" onclick="doc15('${vid}')">取消</button><button class="btn r lg" onclick="retGo18('${vid}')">退回修改</button>`);
+}
+function retGo18(vid) {
+  const v = voy(vid), rs = ($('#rt18 .on')?.textContent || '其他') + ($('#rt18t').value.trim() ? '：' + $('#rt18t').value.trim() : '');
+  const list = appsOf(vid).filter(a => a.status === '通過' && ['進港', '出港'].includes(a.kind));
+  if (!list.length) { toast('沒有可退回的申請'); return; }
+  list.forEach(a => { a.status = '退回'; a.reason = rs; (a.hist = a.hist || []).push({ t: Date.now(), who: me().name, act: '核准後退回修改', note: rs }); });
+  syncVoyage(v); AC15 = null;
+  log('核准後退回修改', `${ship(v.shipId).name} ${v.code}`, rs);
+  notify14('Email', opUserOf(ship(v.shipId).company), '進出港單退回修改', `${ship(v.shipId).name} ${v.code}：${rs}`);
+  save(); closeModal(); render(); toast(`已退回修改（單號 ${v.code} 不變），已通知業者`, 'ok');
+}
+
+// ---------- 4. 刪除可復原 ----------
+delDoc15 = function (vid) {
+  const v = voy(vid); if (!confirm(`刪除 ${ship(v.shipId).name} ${v.code} 這張進出港單？（刪除後可在「已刪除」復原）`)) return;
+  const apps = S.apps.filter(a => a.voyageId === vid);
+  (S.trash18 = S.trash18 || []).unshift({ id: uid(), at: Date.now(), by: me().name, port: CP15(), v: JSON.parse(JSON.stringify(v)), apps: JSON.parse(JSON.stringify(apps)) });
+  S.trash18 = S.trash18.slice(0, 50);
+  S.apps = S.apps.filter(a => a.voyageId !== vid);
+  if (!v.actualIn) S.voyages = S.voyages.filter(x => x.id !== vid); else v.status = '停航取消';
+  AC15 = null; log('刪除進出港單', `${ship(v.shipId).name} ${v.code}`, `申請 ${apps.map(a => a.no).join('、')}`); save(); closeModal(); render(); toast('已刪除，可在「已刪除」復原');
+};
+function trash18() {
+  const L = (S.trash18 || []).filter(t => t.port === CP15());
+  modal('已刪除的進出港單', L.length ? `<table class="tbl"><thead><tr><th>船名</th><th>單號</th><th>進港</th><th>刪除人</th><th>刪除時間</th><th></th></tr></thead><tbody>
+    ${L.map(t => `<tr><td>${esc(ship(t.v.shipId)?.name || '')}</td><td>${esc(t.v.code)}</td><td>${fmtS(t.v.inTime)}</td><td>${esc(t.by)}</td><td>${fmtS(t.at)}</td><td><button class="btn s p" onclick="restore18('${t.id}')">復原</button></td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">沒有已刪除的單</div>', '<button class="btn lg" onclick="closeModal()">關閉</button>', true);
+}
+function restore18(id) {
+  const t = (S.trash18 || []).find(x => x.id === id); if (!t) return;
+  const ex = voy(t.v.id); if (ex) Object.assign(ex, t.v); else S.voyages.push(t.v);
+  t.apps.forEach(a => { if (!S.apps.find(x => x.id === a.id)) S.apps.push(a); });
+  S.trash18 = S.trash18.filter(x => x.id !== id); AC15 = null;
+  log('復原進出港單', `${ship(t.v.shipId)?.name || ''} ${t.v.code}`); save(); closeModal(); render(); toast(`已復原 ${t.v.code}`, 'ok');
+}
+
+// ---------- 5. 列表「補件」 ----------
+let SUPP18 = null;
+function supp18(vid) {
+  const v = voy(vid), s = ship(v.shipId), m = mainA15(vid); if (!m) return;
+  SUPP18 = vid;
+  modal(`補件　${esc(s.name)}　${esc(v.code)}`, `<div class="now15" style="margin-bottom:10px">已核准的單內容不能改，可在這裡補上附件</div>${attSec17(v, s, m).replace('<details class="d15-more"', '<details class="d15-more" open')}`,
+    `<button class="btn lg" onclick="SUPP18=null;closeModal()">完成</button>`, true);
+}
+const _doc18 = doc15;
+doc15 = function (vid) {
+  if (SUPP18 && SUPP18 === vid && $('#modal').classList.contains('on')) return supp18(vid);
+  SUPP18 = null; _doc18(vid);
+  const v = voy(vid), m = mainA15(vid), box = $('#modal .d15-acts');
+  if (v && m && m.status === '通過' && !v.actualIn && canRv15() && isStaff() && canEdit()) {
+    const html = `<button class="btn r lg" onclick="ret18('${vid}')">退回修改</button>`;
+    if (box) box.insertAdjacentHTML('beforeend', html);
+  }
+};
+
+// ---------- 6. 碼頭管制公告 ----------
+let CL18 = { show: '進行中' };
+VIEWS.closure = () => {
+  const ed = canEdit() && isStaff();
+  const all = (S.closures || []).filter(c => c.port === CP15()).sort((a, b) => b.from - a.from);
+  const list = CL18.show === '進行中' ? all.filter(c => cState18(c)[0] !== '已結束') : all;
+  const card = c => {
+    const [st, cls] = cState18(c), aff = cState18(c)[0] === '已結束' ? [] : affected18(c);
+    return `<div class="cl18"><div class="h"><b>${c.berths.map(id => esc(berth(id)?.name || id)).join('、')}</b><span class="tag ${cls}">${st}</span>${c.popup ? '<span class="tag t-info">登入時公告</span>' : ''}</div>
+      <div class="t">${fmtS(c.from)} ～ ${fmtS(c.to)}　${esc(c.reason)}${c.note ? '：' + esc(c.note) : ''}</div>
+      ${aff.length ? `<div class="aff15"><b>受影響的單 ${aff.length} 張，請重新安排</b>${aff.map(v => `<div class="r18"><span>${esc(ship(v.shipId).name)}　${esc(v.code)}　${fmtS(v.actualIn || v.inTime)} ～ ${fmtS(v.outTime)}　${esc(berth(v.berthId)?.name || '')}</span><button class="btn s" onclick="doc15('${v.id}')">查看</button></div>`).join('')}</div>` : ''}
+      ${ed && st !== '已結束' ? `<div class="a"><button class="btn s" onclick="clEnd18('${c.id}')">結束管制</button><button class="btn s r" onclick="clDel18('${c.id}')">刪除</button></div>` : ''}</div>`;
+  };
+  return `<div class="title"><h2>碼頭管制</h2><span class="pn17">${PNAME17(CP15())}</span><span style="flex:1"></span>${ed ? '<button class="btn p" onclick="clNew18()">＋ 新增管制</button>' : ''}</div>
+    <div class="stt15">${['進行中', '全部'].map(k => `<a class="${CL18.show === k ? 'on' : ''}" onclick="CL18.show='${k}';render()">${k === '進行中' ? '進行中／未開始' : '全部'}</a>`).join('')}</div>
+    ${list.map(card).join('') || '<div class="empty">目前沒有碼頭管制</div>'}`;
+};
+function clNew18() {
+  const t0 = dayStart(1) + 8 * 3600e3;
+  modal('新增碼頭管制', `<div class="co15">
+    <label>船席（可多選）</label><div class="chips" id="cl18b">${portBerths18().map(b => `<button onclick="this.classList.toggle('on')" data-id="${b.id}">${esc(b.name)}</button>`).join('')}</div>
+    <div class="dts17"><div><label>開始</label><input type="datetime-local" id="cl18f" value="${toInput(t0)}"></div><div><label>結束</label><input type="datetime-local" id="cl18t" value="${toInput(t0 + 9 * 3600e3)}"></div></div>
+    <label>原因</label><div class="chips" id="cl18r">${['維修', '活動', '施工', '其他'].map((r, i) => `<button class="${i ? '' : 'on'}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${r}</button>`).join('')}</div>
+    <label>說明</label><input id="cl18n" placeholder="例：浮動碼頭纜樁更換">
+    <label class="ck17"><input type="checkbox" id="cl18p" checked> 登入時跳出公告</label>
+  </div>`, `<button class="btn lg" onclick="closeModal()">取消</button><button class="btn p lg" onclick="clSave18()">確定</button>`);
+}
+function clSave18() {
+  const berths = [...document.querySelectorAll('#cl18b button.on')].map(b => b.dataset.id), from = fromInput($('#cl18f').value), to = fromInput($('#cl18t').value);
+  if (!berths.length) { toast('請選擇船席'); return; } if (!from || !to || to <= from) { toast('結束時間要晚於開始時間'); return; }
+  const c = { id: uid(), port: CP15(), berths, from, to, reason: $('#cl18r .on')?.textContent || '其他', note: $('#cl18n').value.trim(), popup: $('#cl18p').checked, by: me().name, at: Date.now() };
+  (S.closures = S.closures || []).push(c);
+  const aff = affected18(c);
+  log('碼頭管制', berths.map(id => berth(id)?.name).join('、'), `${fmtS(from)}～${fmtS(to)} ${c.reason}${aff.length ? `，影響 ${aff.length} 張單` : ''}`);
+  aff.forEach(v => notify14('Email', opUserOf(ship(v.shipId).company), '碼頭管制通知', `${berth(v.berthId)?.name} ${fmtS(from)}～${fmtS(to)} ${c.reason}，${ship(v.shipId).name} ${v.code} 將由港務處重新安排`));
+  save(); closeModal(); CL18.show = '進行中'; go('closure');
+  toast(aff.length ? `已設定管制；有 ${aff.length} 張已排定的單受影響，請重新安排` : '已設定管制，這段時間不能申請這些船席', aff.length ? '' : 'ok');
+}
+function clEnd18(id) { const c = S.closures.find(x => x.id === id); if (!confirm('結束這個碼頭管制？')) return; c.ended = Date.now(); log('結束碼頭管制', c.berths.map(b => berth(b)?.name).join('、')); save(); render(); }
+function clDel18(id) { const c = S.closures.find(x => x.id === id); if (!confirm('刪除這個碼頭管制？')) return; S.closures = S.closures.filter(x => x.id !== id); log('刪除碼頭管制', c.berths.map(b => berth(b)?.name).join('、')); save(); render(); }
+// 管制期間不能申請
+const _fb18 = freeBerths12;
+freeBerths12 = function (s, s0, s1, ex, cur) { return _fb18(s, s0, s1, ex, cur).filter(x => !closedAt18(x.b.id, s0, s1)); };
+const _wc18 = wzCheck;
+wzCheck = function () {
+  const e = _wc18(); if (e) return e;
+  const k = WZ.kind, d = WZ.d;
+  if (k && k.startsWith('進港') && d.berthId) { const c = closedAt18(d.berthId, wzIn(), wzOut15()); if (c) return `${berth(d.berthId).name} 在 ${fmtS(c.from)}～${fmtS(c.to)} 管制（${c.reason}），請改選其他船席`; }
+  return '';
+};
+// 登入時公告
+function clPopup18() {
+  if (!me().r2) return;
+  const ports = (me().ports && me().ports.length) ? me().ports : [CP15()];
+  const L = (S.closures || []).filter(c => c.popup && ports.includes(c.port) && cState18(c)[0] !== '已結束');
+  if (!L.length || $('#modal').classList.contains('on')) return;
+  modal('碼頭管制公告', `<div class="co15">${L.map(c => `<div class="now15"><b>${PNAME17(c.port)}　${c.berths.map(id => esc(berth(id)?.name || id)).join('、')}</b><br>${fmtS(c.from)} ～ ${fmtS(c.to)}　${esc(c.reason)}${c.note ? '：' + esc(c.note) : ''}</div>`).join('')}</div>`,
+    `${isStaff() ? '<button class="btn lg" onclick="closeModal();go(\'closure\')">查看碼頭管制</button>' : ''}<span style="flex:1"></span><button class="btn p lg" onclick="closeModal()">知道了</button>`);
+}
+const _lok18 = loginOK14;
+loginOK14 = function (u) { const r = _lok18(u); setTimeout(clPopup18, 900); return r; };
+
+// ---------- 7. 港務台放行：可改實際時間與實際靠泊船席 ----------
+const _ar18 = arrive, _dp18 = depart;
+arrive = function (vid, bid) {
+  const v = voy(vid); if (!v) return; const b0 = bid || v.berthId;
+  modal(`靠泊放行　${esc(ship(v.shipId).name)}`, `<div class="co15">
+    <div class="now15">排定船席 <b>${esc(berth(v.berthId)?.name || '未排')}</b>　預計進港 ${fmtS(v.inTime)}</div>
+    <label>實際靠泊時間</label><input type="datetime-local" id="rl18t" value="${toInput(Math.floor(Date.now() / 60e3) * 60e3)}">
+    <label>實際靠泊船席</label><select id="rl18b" class="btn">${portBerths18().map(b => `<option value="${b.id}" ${b.id === b0 ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+  </div>`, `<button class="btn lg" onclick="closeModal()">取消</button><button class="btn g lg" onclick="arGo18('${vid}')">確認靠泊</button>`);
+};
+function arGo18(vid) {
+  const v = voy(vid), t = fromInput($('#rl18t').value), b = $('#rl18b').value;
+  if (!t) { toast('請填實際靠泊時間'); return; }
+  const was = v.berthId; closeModal(); _ar18(vid, b);
+  if (v.move === '靠泊') { v.actualIn = t; if (was && was !== b) log('實際靠泊船席變更', `${ship(v.shipId).name} ${v.code}`, `${berth(was)?.name} → ${berth(b)?.name}`); save(); render(); }
+}
+depart = function (vid) {
+  const v = voy(vid); if (!v) return;
+  modal(`出港放行　${esc(ship(v.shipId).name)}`, `<div class="co15">
+    <div class="now15">${esc(berth(v.berthId)?.name || '')}　實際靠泊 ${fmtS(v.actualIn)}　預計出港 ${fmtS(v.outTime)}</div>
+    <label>實際出港時間</label><input type="datetime-local" id="rl18t" value="${toInput(Math.floor(Date.now() / 60e3) * 60e3)}">
+  </div>`, `<button class="btn lg" onclick="closeModal()">取消</button><button class="btn r lg" onclick="dpGo18('${vid}')">確認出港</button>`);
+};
+function dpGo18(vid) {
+  const v = voy(vid), t = fromInput($('#rl18t').value);
+  if (!t || t <= (v.actualIn || 0)) { toast('出港時間要晚於靠泊時間'); return; }
+  closeModal(); _dp18(vid);
+  if (v.move === '已出港') { v.actualOut = t; save(); render(); }
+}
+
+// ---------- 8. 砂石船二次進港（移到港外錨區再回來，同一航次，不算出港） ----------
+const _mo18 = moveOut;
+moveOut = function (id, out) {
+  const v = voy(id);
+  if (out) { v.outside = true; v.outAt = Date.now(); (v.stepLog = v.stepLog || []).push({ s: '移泊港外錨區', t: Date.now() }); log('移泊港外錨區', `${ship(v.shipId).name} ${v.code}`); save(); render(); toast('已登錄移泊港外錨區（航次不結案、不算出港）'); return; }
+  v.outside = false; v.reentry = (v.reentry || 0) + 1; (v.stepLog = v.stepLog || []).push({ s: '二次進港', t: Date.now() });
+  log('二次進港', `${ship(v.shipId).name} ${v.code}`, `第 ${v.reentry + 1} 次進港，回到 ${berth(v.berthId)?.name || ''}`); save(); render(); toast('已登錄二次進港（同一航次）', 'ok');
+};
+function seed18() {
+  S.portData = S.portData || {};
+  if (!(S.closures || []).length) (S.closures = S.closures || []).push({ id: uid(), port: '水頭', berths: ['S2L'], from: dayStart(1) + 8 * 3600e3, to: dayStart(1) + 17 * 3600e3, reason: '維修', note: '浮動碼頭纜樁更換', popup: true, by: '林怡君', at: Date.now() });
+  const tgt = CP15() === '料羅' ? S : (S.portData['料羅'] = S.portData['料羅'] || seedPort16('料羅'));
+  const base = S.ships.find(s => s.type === '貨船') || S.ships[0];
+  if (!S.ships.find(s => s.code === 'JS1')) S.ships.push({ ...base, id: uid(), code: 'JS1', name: '金砂1號', nameEn: 'JIN SHA NO.1', type: '砂石船', company: '金砂海運有限公司', gt: 1450, cum: 212, home: '料羅', callSign: 'BR5618', imo: '' });
+  const s = S.ships.find(x => x.code === 'JS1');
+  if (!tgt || (tgt.voyages || []).some(v => v.seed18)) return;
+  const d0 = dayStart(0), v = { id: uid(), shipId: s.id, code: nextCode(s, d0 + 6 * 3600e3), cum: ++s.cum, inTime: d0 + 6 * 3600e3, outTime: d0 + 20 * 3600e3, prevPort: '泉州', nextPort: '泉州', berthId: 'LLS', status: '通過', move: '靠泊',
+    actualIn: d0 + 6 * 3600e3 + 20 * 60e3, actualOut: null, steps: [], pax: 0, remark: '二次進港：卸完一半先移到港外錨區等潮水，再回港續卸', applicant: s.company, created: d0 - 864e5, extra: '國內線', seed18: true, outside: true, outAt: d0 + 9 * 3600e3,
+    stepLog: [{ s: '靠泊', t: d0 + 6 * 3600e3 + 20 * 60e3 }, { s: '移泊港外錨區', t: d0 + 9 * 3600e3 }] };
+  tgt.voyages.push(v);
+  tgt.apps.push(mkApp('進港', v, '通過', 1), mkApp('出港', v, '通過', 2));
+}
+const _mg18 = migrate14;
+migrate14 = function () { _mg18(); S.feat = S.feat || {}; S.feat.M09 = false; S.closures = S.closures || []; S.trash18 = S.trash18 || []; if (!S.v18) { try { seed18(); } catch (e) { console.warn(e); } S.v18 = true; } };
+
+// ---------- 畫面補強：列表補件、已刪除、港外錨區字樣、地圖管制標示 ----------
+const _rd18 = render;
+render = function () {
+  _rd18();
+  if (VIEW === 'apply') {
+    if (isStaff() && canEdit()) { const t = $('#view .title'); const n = (S.trash18 || []).filter(x => x.port === CP15()).length; if (t && n && !t.querySelector('.tr18')) t.insertAdjacentHTML('beforeend', `<button class="btn tr18" onclick="trash18()">已刪除 ${n}</button>`); }
+    if (canEdit()) document.querySelectorAll('#view button[onclick^="doc15("]').forEach(bt => {
+      const vid = (bt.getAttribute('onclick').match(/doc15\('([^']+)'/) || [])[1], v = vid && voy(vid), m = v && mainA15(vid);
+      if (v && m && m.status === '通過' && !v.actualOut && !bt.previousElementSibling?.classList.contains('sp18')) bt.insertAdjacentHTML('beforebegin', `<button class="btn s sp18" onclick="event.stopPropagation();supp18('${vid}')">補件</button>`);
+    });
+  }
+  if (VIEW === 'moving') document.querySelectorAll('#view button').forEach(b => { if (/移回港內/.test(b.textContent)) b.textContent = '二次進港'; else if (/^移泊港外$/.test(b.textContent.trim())) b.textContent = '移到港外錨區'; });
+  if (VIEW === 'moving') document.querySelectorAll('#view .tag').forEach(t => { if (t.textContent === '港外') t.textContent = '港外錨區'; });
+  if (['map', 'portal'].includes(VIEW)) setTimeout(clMap18, 300);
+};
+function clMap18() {
+  if (typeof LMAP === 'undefined' || !LMAP || !window.L) return;
+  (S.closures || []).filter(c => c.port === CP15() && cState18(c)[0] !== '已結束').forEach(c => c.berths.forEach(id => {
+    const b = berth(id); if (!b) return; const [la, ln, rot] = bpos(b), deg = ang17(rot), [BL, BW] = bSize17(b);
+    L.polygon(polyR17([la, ln], deg, rectPts(BL + 8, BW + 8)), { color: '#c0392b', weight: 3, dashArray: '6 4', fillColor: '#c0392b', fillOpacity: .15 }).addTo(LMAP)
+      .bindTooltip(`管制：${fmtS(c.from)}～${fmtS(c.to)} ${esc(c.reason)}`, { sticky: true });
+  }));
+}
+
+const _st18 = document.createElement('style');
+_st18.textContent = `
+.cl18{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}.cl18 .h{display:flex;gap:8px;align-items:center;font-size:17px}
+.cl18 .t{margin:6px 0;color:#46566a;font-size:15px}.cl18 .a{display:flex;gap:8px;margin-top:8px}.r18{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#cl18b button.on{background:var(--navy2);color:#fff}.sp18{margin-right:6px}
+`;
+document.body.appendChild(_st18);
 
 /* ---------- 啟動 ---------- */
 startApp();
