@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V30</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V31</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -8459,7 +8459,7 @@ VIEWS.dash = () => {
   const todo = tiles.filter(x => x.n > 0).sort((a, b) => (b.warn - a.warn) || b.n - a.n).slice(0, 10);
   const mapGo = can14('map') ? "go('map')" : "go('pmap19')";
   return `${staleBar19()}<div class="lg19 hm22">
-  <section class="lg19m card"><div class="lg19h"><h3>今日各港口停泊狀態</h3>${portSeg17(false)}<span class="sp"></span><a class="clr" onclick="${mapGo}">${can14('map') ? '進出港灣作業中心' : '港區動態圖'} ›</a></div>
+  <section class="lg19m card"><div class="lg19h"><h3>今日各港口停泊狀態</h3>${portSeg17(false)}<span class="sp"></span><a class="clr" onclick="${mapGo}">${can14('map') ? '預報/進出港申請/移泊' : '港區動態圖'} ›</a></div>
     <div id="lmap" class="lmap lg19map"></div>
     <div class="legend lg19lg"><span><i style="background:#257d49"></i>空</span><span><i style="background:#e0a100"></i>已排定</span><span><i style="background:#d43d3d"></i>靠泊中</span>${anTypes19().slice(0, 4).map(t => `<span>${anIco19(t.icon, 16)}${esc(t.name)}</span>`).join('')}</div>
     <div class="tbl"><table class="t11 lg19o"><tr><th>船席</th><th>船名</th><th>船種</th><th>靠泊</th><th>預定離港</th></tr>${lgRows22(L0.port.slice(0, 8)) || '<tr><td colspan="5" class="muted">目前沒有船靠泊</td></tr>'}</table></div></section>
@@ -8506,7 +8506,7 @@ AFTER.map = function () { const r = _amf22 && _amf22.apply(this, arguments); if 
 const _apm22 = AFTER.pmap19;
 AFTER.pmap19 = function () { const r = _apm22 && _apm22.apply(this, arguments); if (FOC22) setTimeout(() => focus22(true), 700); return r; };
 const _r15w22 = row15;
-row15 = function (v, showShip) { return _r15w22(v, showShip).replace(`<button class="btn" onclick="doc15('${v.id}')">查看</button>`, `<button class="btn mp22" onclick="opsGo22('${v.id}')" title="${can14('map') ? '到進出港灣作業中心地圖' : '到港區動態圖'}">在圖上看</button><button class="btn" onclick="doc15('${v.id}')">查看</button>`); };
+row15 = function (v, showShip) { return _r15w22(v, showShip).replace(`<button class="btn" onclick="doc15('${v.id}')">查看</button>`, `<button class="btn mp22" onclick="opsGo22('${v.id}')" title="${can14('map') ? '到地圖上看這艘船' : '到港區動態圖'}">在圖上看</button><button class="btn" onclick="doc15('${v.id}')">查看</button>`); };
 const focusV22 = sid => { const vs = S.voyages.filter(v => v.shipId === sid && !v.actualOut && v.status !== '停航取消'); return vs.find(v => v.move === '靠泊') || vs.sort((a, c) => dT15(a) - dT15(c))[0]; };
 const _vap22 = VIEWS.apply;
 VIEWS.apply = () => _vap22().replace(/<div class="sr15" onclick="A13\.open='([^']+)';render\(\)"[\s\S]*?<div class="go">看這艘船 ›<\/div><\/div>/g, (m0, sid) => { const v = focusV22(sid); return v ? m0.replace('<div class="go">看這艘船 ›</div>', `<div class="go"><button class="btn s mp22" onclick="event.stopPropagation();opsGo22('${v.id}')">在圖上看</button>看這艘船 ›</div>`) : m0; });
@@ -8514,7 +8514,7 @@ const _d15w22 = doc15;
 doc15 = function (vid) {
   const r = _d15w22.apply(this, arguments); const box = $('#modal .d15');
   if (box && !box.querySelector('.mp22')) {
-    const btn = `<button class="btn mp22" onclick="opsGo22('${vid}')">在${can14('map') ? '進出港灣作業中心' : '港區動態圖'}地圖上看</button>`;
+    const btn = `<button class="btn mp22" onclick="opsGo22('${vid}')">在${can14('map') ? '' : '港區動態圖'}地圖上看</button>`;
     const acts = box.querySelector('.d15-acts'); if (acts) acts.insertAdjacentHTML('beforeend', btn); else box.querySelector('.d15-steps')?.insertAdjacentHTML('afterend', `<div class="d15-acts">${btn}</div>`);
   }
   return r;
@@ -9198,7 +9198,7 @@ function flyItems29() {
 function fly29Html() {
   const L = flyItems29(); if (!L.length) return '';
   return `<div class="fly29" onmouseenter="flyPos29(this)" onmouseleave="this.classList.remove('shut','open');this.querySelectorAll('.f2i.open').forEach(x=>x.classList.remove('open'))">
-    <a class="fh29" onclick="flyTap29(this.parentNode)">預報/進港/出港/移泊<span class="ar29">›</span></a>
+    <a class="fh29" onclick="flyTap29(this.parentNode)">預報/進出港申請/移泊<span class="ar29">›</span></a>
     <div class="f229">${L.map(([g, its], gi) => `<div class="f2i" onmouseenter="this.parentNode.querySelectorAll('.f2i.open').forEach(x=>x!==this&&x.classList.remove('open'))"><a class="f2h" onclick="this.parentNode.classList.toggle('open')">${esc(g)}<span class="ar29">›</span></a>
       <div class="f329">${its.map(([t, k, a]) => `<a onclick="flyGo29('${k}','${a}',this)">${esc(t)}</a>`).join('')}</div></div>`).join('')}</div></div>`;
 }
@@ -9253,7 +9253,7 @@ showAbout = function () { _ab29(); $('#modal .mbody')?.insertAdjacentHTML('after
 
 
 /* ===================== V30：115/12/18 權限劃分（角色新增／停用、功能勾選）、登入帳號建立管理（不刪帳號、管理員重設密碼）、
-   預報/進港/出港/移泊 合併（港灣申請／代申請／審核／回報作業）、選單滑過改成一次展開的面板（不會跑掉） ===================== */
+   預報/進出港申請/移泊 合併（港灣申請／代申請／審核／回報作業）、選單滑過改成一次展開的面板（不會跑掉） ===================== */
 
 // ---------- 共用：以「進出港」模組判斷身分（不受目前畫面影響） ----------
 const lg30 = () => (me().r2 ? leg14(me().r2, 'apply') : '訪客');
@@ -9283,7 +9283,7 @@ const LVD30 = {
   '小船業者': ['只能申請（小船免預報）', '只看自己的船'],
   '協辦機關': ['只能查看，不能修改', '全部資料（唯讀）'],
 };
-const TREEL30 = { apply: '預報/進港/出港/移泊：申請、代申請、申請單查詢', map: '預報/進港/出港/移泊：審核、回報（船席指派、實際進出港）' };
+const TREEL30 = { apply: '預報/進出港申請/移泊：申請、代申請、申請單查詢', map: '預報/進出港申請/移泊：審核、回報（船席指派、實際進出港）' };
 const navKeys30 = g => ((NAV14.find(x => x[0] === g) || [])[1] || []).map(i => i[0]);
 const rk30 = u => (u && u.r30 && S.rc30 && S.rc30[u.r30] ? u.r30 : (u && u.r2) || '');
 const rc30 = u => (S.rc30 || {})[rk30(u)];
@@ -9547,7 +9547,7 @@ loginOK14 = function (u) {
 const _vpf30 = VIEWS.profile;
 VIEWS.profile = function () { const u = me(), h = _vpf30.apply(this, arguments); return u.r30 ? h.replace(`<input value="${esc(u.r2)}" disabled>`, `<input value="${esc(u.r30)}" disabled>`) : h; };
 
-// ---------- 3. 預報/進港/出港/移泊：申請、代申請、審核、回報合在一起 ----------
+// ---------- 3. 預報/進出港申請/移泊：申請、代申請、審核、回報合在一起 ----------
 const PE30 = () => VIEW === 'apply' ? 'ap' : VIEW === 'map' ? (opsTab21() === 'list' ? 'rv' : 'ops') : '';
 const RVN30 = { '全部待審': '全部待審', '預報': '預報申請審核', '進港審核': '進港申請審核', '移泊申請': '移泊申請審核', '出港審核': '出港申請審核', '改出港時間': '改出港時間審核', '移民署出港檢查': '移民署出港檢查' };
 const PLAN30 = [['進港預報計畫', '進港預報', '進港預報申請', '客船、貨船進港前先預報'], ['進港航行計畫', '進港', '進港申請', '進港、出港時間一次申請'], ['移泊航行計畫', '移泊', '移泊申請', '靠泊中的船換船席'], ['出港航行計畫', '出港', '出港申請（改出港時間）', '已核准的單改出港時間']];
@@ -9589,7 +9589,7 @@ function pe30Deco() {
       const nx = h2.nextElementSibling, sub = nx && nx.tagName === 'SPAN' && (nx.classList.contains('sub') || nx.classList.contains('muted')) ? nx : null;
       if (sub) sub.textContent = old + '｜' + sub.textContent; else h2.insertAdjacentHTML('afterend', `<span class="sub">${esc(old)}</span>`);
     }
-    h2.textContent = '預報/進港/出港/移泊';
+    h2.textContent = '預報/進出港申請/移泊';
     h2.insertAdjacentHTML('afterend', `<span class="who30 ${staff ? 's' : 'o'}">${staff ? (rv30() ? '港務處審核人員' : '港務處人員') : ro30() ? '唯讀查詢' : '業者申請'}</span>`);
   }
   t.querySelector('.ops21')?.remove(); t.querySelector('.mp22t')?.remove();
@@ -9622,7 +9622,7 @@ function pe30Open(el) {
   if (!el.isConnected) return; const L = flyItems29(); if (!L.length) return;
   let p = $('#pe30p'); if (!p) { document.body.insertAdjacentHTML('beforeend', '<div id="pe30p" onmouseenter="clearTimeout(PP30.t)" onmouseleave="pe30Out()"></div>'); p = $('#pe30p'); }
   p.className = 'on ' + (L.some(([, its]) => its.length > 1) ? 'w3' : 'w2');
-  p.innerHTML = `<div class="hd">預報/進港/出港/移泊<span>${stf30() ? '港務處：代申請、審核' : '業者：申請'}｜點一下直接開始</span></div>
+  p.innerHTML = `<div class="hd">預報/進出港申請/移泊<span>${stf30() ? '港務處：代申請、審核' : '業者：申請'}｜點一下直接開始</span></div>
     <div class="gr">${L.map(([g, its]) => `<div class="sec"><b>${esc(g)}</b>${its.map(([t, k, a]) => `<a onclick="pe30Fly('${k}','${a}')"><i class="k-${k}">${k === 'rv' ? '審核' : k === 'proxy' ? '代申請' : '申請'}</i>${esc(t)}</a>`).join('')}</div>`).join('')}</div>
     <div class="ft"><a onclick="pe30Go()">打開完整畫面 ›</a></div>`;
   const r = el.getBoundingClientRect(); p.style.left = (r.right - 8) + 'px'; p.style.top = Math.max(64, Math.min(r.top - 12, innerHeight - p.offsetHeight - 12)) + 'px';
@@ -9651,11 +9651,11 @@ renderNav = function () {
   try { const s = $('#hd14 .who14 small'); if (s) s.textContent = rk30(u); } catch (e) {}
   const nav = $('#nav'); if (!nav) return;
   const staff = stf30(), ap = can14('apply'), mp = can14('map'), cur = PE30();
-  // 港灣作業：「預報/進港/出港/移泊」一個入口（原本的進出港申請、進出港灣作業中心合併進來）
+  // 港灣作業：「預報/進出港申請/移泊」一個入口（原本的進出港申請、進出港灣作業中心合併進來）
   const as = [...nav.querySelectorAll('.n14i a')].filter(a => /go\('(apply|map)'\)/.test(a.getAttribute('onclick') || ''));
   if (as[0] && (ap || mp)) {
     const n = mp && staff ? badge14('map') : badge14('apply');
-    as[0].insertAdjacentHTML('beforebegin', `<a class="pe30n ${cur ? 'on' : ''}" onclick="pe30Go()" onmouseenter="pe30In(this)" onmouseleave="pe30Out()">預報/進港/出港/移泊${n ? `<span class="cnt">${n}</span>` : ''}<span class="ar29">›</span></a>`);
+    as[0].insertAdjacentHTML('beforebegin', `<a class="pe30n ${cur ? 'on' : ''}" onclick="pe30Go()" onmouseenter="pe30In(this)" onmouseleave="pe30Out()">預報/進出港申請/移泊${n ? `<span class="cnt">${n}</span>` : ''}<span class="ar29">›</span></a>`);
   }
   as.forEach(a => a.remove());
   // 快速選單（同舊系統）：業者「港灣申請作業」；港務處「港灣代申請／審核／回報作業」
@@ -9675,6 +9675,120 @@ startApp = function () { _sa30(); try { mig30(); if (me().r2) renderNav(); } cat
 
 const _ab30 = showAbout;
 showAbout = function () { _ab30(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V30</b>：權限劃分（角色可新增、停用／啟用，勾選每個角色看得到的功能，依權限層級決定可做什麼與資料範圍）；登入帳號建立管理（查詢、新增、編輯、停用／啟用，不刪帳號；管理員可重設密碼，本人登入後須改密碼）；「預報/進港/出港/移泊」合併進出港申請與作業中心，依身分分成港灣申請作業（業者）與港灣代申請／審核／回報作業（港務處）；選單滑過改成一次展開的面板，不會一滑就不見。</div>`); };
+
+/* ===================== V31：115/12/18 「預報/進出港申請/移泊」改名；選船依船種分區、搜尋框也能下拉選船、說明文字改白話 ===================== */
+
+// ---------- 選船：依船種分區（客船 → 貨船 → 小船），搜尋框可打字也可下拉 ----------
+const TORD31 = ['小三通客船', '交通船', '貨船', '砂石船', '遊艇', '漁船', '自用小船'];
+const coS31 = c => { const t = String(c || ''); return t.replace(/(股份)?有限(責任)?公司$/, '').replace(/公司$/, '') || t; };
+const NT31 = {
+  '進港預報': n => `下面是可以申請<b>進港預報</b>的船，共 ${n} 艘。自用小船、漁船、遊艇不用預報，所以沒有列出。`,
+  '出港': n => `下面是可以<b>改出港時間</b>的船，共 ${n} 艘。只有已核准、還沒出港的船才能改。`,
+  '移泊': n => `下面是可以申請<b>移泊</b>的船，共 ${n} 艘。只有目前靠在碼頭的船才能移泊。`,
+};
+const DD31 = { open: false, act: -1 };
+// 可以選的船（同原本規則：改出港、移泊、預報只列符合條件的船；有進出港中的船排前面）
+function wzList31() {
+  const k = WZ.kind, all = visibleShips(), L = NOSHIP29[k] ? all.filter(x => okShip29(k, x.id)) : all.slice();
+  const a = x => (activeV12(x.id).length ? 0 : 1);
+  return L.map((x, i) => [x, i]).sort((p, q) => a(p[0]) - a(q[0]) || p[1] - q[1]).map(p => p[0]);
+}
+function wzGroups31(L) {
+  const m = new Map(); L.forEach(x => { const t = x.type || '其他'; if (!m.has(t)) m.set(t, []); m.get(t).push(x); });
+  const ix = t => { const i = TORD31.indexOf(t); return i < 0 ? 99 : i; };
+  return [...m.entries()].sort((p, q) => ix(p[0]) - ix(q[0]));
+}
+const st31 = x => { const v = activeV12(x.id)[0]; return v ? (v.move === '靠泊' ? '在港 ' + (berth(v.berthId)?.name || '') : fmtS(v.inTime) + ' 進港') : ''; };
+const hay31 = x => [x.name, x.company, x.type, x.code, x.nameEn].filter(Boolean).join(' ').toLowerCase();
+const q31 = () => String(WZ.q || '').trim().toLowerCase();
+
+function wzStep31() {
+  const box = $('#modal .wz12'), q0 = $('#modal #wzq'); if (!box || !q0) return;
+  box.querySelector('.nt29')?.remove();
+  const g0 = box.querySelector('.bgrid8'), L = wzList31(), G = wzGroups31(L), k = WZ.kind;
+  const card = x => { const st = st31(x); return `<button class="bbtn" data-h="${esc(hay31(x))}" style="--c:${shipColor(x)}" onclick="wzPick31('${x.id}')"><b>${esc(x.name)}</b><span>${esc(coS31(x.company))}${st ? '｜' + esc(st) : ''}</span></button>`; };
+  const secs = G.map(([t, xs]) => `<section class="sg31"><h4 class="sh31"><i style="--c:${shipColor(xs[0])}"></i>${esc(t)}<span>${xs.length} 艘</span></h4><div class="bgrid8">${xs.map(card).join('')}</div></section>`).join('');
+  const note = NT31[k] ? `<div class="nt31">${NT31[k](L.length)}</div>` : '';
+  const cb = `<div class="cb31"><div class="cbi31"><input id="wzq" class="wz12-q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dd31" autocomplete="off"
+      placeholder="${innerWidth <= 520 ? '輸入船名或公司，或按 ▼' : '輸入船名或公司，或按右邊 ▼ 從清單選'}" value="${esc(WZ.q || '')}" oninput="wzQ31(this)" onclick="dd31Open()" onkeydown="wzKey31(event)">
+    <button type="button" class="cx31" title="清除" aria-label="清除" ${WZ.q ? '' : 'hidden'} onmousedown="event.preventDefault()" onclick="wzClr31()">✕</button>
+    <button type="button" class="dd31b" title="打開船舶清單" aria-label="打開船舶清單" onmousedown="event.preventDefault()" onclick="dd31Tog()">▼</button></div></div>`;
+  q0.insertAdjacentHTML('beforebegin', cb + note); q0.remove();
+  const mb = $('#modal .mbody'), cbx = $('#modal .cb31'); if (mb && cbx) cbx.style.top = -(parseFloat(getComputedStyle(mb).paddingTop) || 0) + 'px';
+  const body = L.length ? `<div class="sgs31">${secs}</div><div class="empty e31" hidden></div>` : `<div class="empty">目前沒有可以辦理的船${NOSHIP29[k] ? '（' + NOSHIP29[k] + '）' : ''}</div>`;
+  if (g0) { g0.insertAdjacentHTML('beforebegin', body); g0.remove(); } else (box.querySelector('.nt31') || box.querySelector('.cb31')).insertAdjacentHTML('afterend', body);
+  wzFilter31();
+}
+function wzFilter31() {
+  const q = q31(); let tot = 0;
+  document.querySelectorAll('#modal .sg31').forEach(s => {
+    let n = 0; s.querySelectorAll('.bbtn').forEach(b => { const ok = !q || (b.dataset.h || '').includes(q); b.hidden = !ok; if (ok) n++; });
+    s.hidden = !n; const c = s.querySelector('.sh31 span'); if (c) c.textContent = n + ' 艘'; tot += n;
+  });
+  const e = $('#modal .e31'); if (e) { e.hidden = !!tot; e.textContent = tot ? '' : `找不到符合「${String(WZ.q || '').trim()}」的船，請換個字或按 ✕ 清除`; }
+}
+function wzQ31(inp) { WZ.q = inp.value; $('#modal .cx31')?.toggleAttribute('hidden', !inp.value); wzFilter31(); dd31Open(); }
+function wzClr31() { const i = $('#modal #wzq'); if (!i) return; i.value = ''; wzQ31(i); i.focus(); }
+function wzPick31(id) { dd31Close(); wzShip(id); }
+
+// 下拉清單（放在 #modal 底下、用固定位置，不會被視窗內捲動切掉）
+function dd31Html() {
+  const q = q31(), L = wzList31().filter(x => !q || hay31(x).includes(q)), G = wzGroups31(L);
+  if (!L.length) return `<div class="dn31">找不到符合「${esc(String(WZ.q || '').trim())}」的船</div>`;
+  return G.map(([t, xs]) => `<div class="dg31">${esc(t)}<span>${xs.length} 艘</span></div>${xs.map(x => { const st = st31(x);
+    return `<div class="do31" role="option" id="do31_${x.id}" data-id="${x.id}" onmousedown="event.preventDefault()" onclick="wzPick31('${x.id}')"><i style="--c:${shipColor(x)}"></i><b>${esc(x.name)}</b><span>${esc(coS31(x.company))}</span>${st ? `<small>${esc(st)}</small>` : ''}</div>`; }).join('')}`).join('');
+}
+function dd31Open() {
+  const inp = $('#modal #wzq'), m = $('#modal'); if (!inp || !m) return;
+  let d = $('#dd31'); if (!d) { m.insertAdjacentHTML('beforeend', '<div id="dd31" role="listbox" aria-label="船舶清單"></div>'); d = $('#dd31'); }
+  d.innerHTML = dd31Html(); d.classList.add('on'); d.scrollTop = 0; DD31.open = true; DD31.act = -1;
+  inp.setAttribute('aria-expanded', 'true'); inp.removeAttribute('aria-activedescendant'); $('#modal .dd31b')?.classList.add('on');
+  dd31Pos();
+}
+function dd31Close() {
+  const d = $('#dd31'); if (d) d.classList.remove('on'); DD31.open = false; DD31.act = -1;
+  const inp = $('#modal #wzq'); if (inp) { inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); }
+  $('#modal .dd31b')?.classList.remove('on');
+}
+function dd31Tog() { if (DD31.open) dd31Close(); else { $('#modal #wzq')?.focus(); dd31Open(); } }
+function dd31Pos() {
+  const c = $('#modal .cbi31'), d = $('#dd31'); if (!c || !d || !DD31.open) return;
+  const r = c.getBoundingClientRect(), mb = $('#modal .mbody')?.getBoundingClientRect();
+  if (mb && (r.bottom < mb.top || r.top > mb.bottom)) { dd31Close(); return; }
+  const below = innerHeight - r.bottom - 14, above = r.top - 14;
+  const up = below < 200 && above > below, h = Math.max(140, Math.min(360, up ? above : below));
+  d.style.left = r.left + 'px'; d.style.width = r.width + 'px'; d.style.maxHeight = h + 'px';
+  d.style.top = up ? Math.max(8, r.top - 4 - Math.min(h, d.scrollHeight)) + 'px' : (r.bottom + 4) + 'px';
+}
+function wzKey31(e) {
+  const its = () => [...document.querySelectorAll('#dd31 .do31')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (!DD31.open) { dd31Open(); return; }
+    const L = its(); if (!L.length) return;
+    DD31.act = e.key === 'ArrowDown' ? (DD31.act + 1) % L.length : (DD31.act <= 0 ? L.length - 1 : DD31.act - 1);
+    L.forEach((x, i) => x.classList.toggle('act', i === DD31.act)); const a = L[DD31.act];
+    a.scrollIntoView({ block: 'nearest' }); e.target.setAttribute('aria-activedescendant', a.id);
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); const L = DD31.open ? its() : [];
+    const a = L[DD31.act] || (L.length === 1 ? L[0] : null);
+    if (a) wzPick31(a.dataset.id); else if (!DD31.open) dd31Open();
+  } else if (e.key === 'Escape') { if (DD31.open) { e.preventDefault(); e.stopPropagation(); dd31Close(); } }
+  else if (e.key === 'Tab') dd31Close();
+}
+document.addEventListener('mousedown', e => { const t = e.target; if (DD31.open && !(t instanceof Element && t.closest('#dd31, .cb31'))) dd31Close(); }, true);
+document.addEventListener('scroll', e => { if (DD31.open && !(e.target && e.target.id === 'dd31')) dd31Pos(); }, true);
+window.addEventListener('resize', () => { if (DD31.open) dd31Pos(); });
+
+const _wd31 = wzDraw;
+wzDraw = function () {
+  DD31.open = false; DD31.act = -1;
+  const r = _wd31.apply(this, arguments);
+  if (WZ.step === 1) { try { wzStep31(); } catch (e) { console.error(e); } }
+  return r;
+};
+
+const _ab31 = showAbout;
+showAbout = function () { _ab31(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V31</b>：「預報/進港/出港/移泊」改名「預報/進出港申請/移泊」；申請選船時依船種分區（客船、交通船、貨船、砂石船…），上方輸入框可打字找船，也可以按 ▼ 下拉選船；只列部分船時的說明改成白話（例如進港預報不列自用小船、漁船、遊艇）。</div>`); };
 
 // ---------- 啟動（移到所有版本程式載入之後） ----------
 try { startApp(); } catch (e) { console.error(e); }
@@ -9847,7 +9961,7 @@ tr.off30 td{color:#5f6b7a}
 .rd30{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:10px;cursor:pointer}
 .pws30{font-size:16px;line-height:1.7}
 .pw30v{font-family:Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:3px;background:#f5f8fc;border:2px dashed #1d4f91;border-radius:10px;padding:12px 16px;margin:10px 0;text-align:center;user-select:all}
-/* 預報/進港/出港/移泊 */
+/* 預報/進出港申請/移泊 */
 .who30{font-size:14px;font-weight:700;padding:3px 12px;border-radius:14px;white-space:nowrap}
 .who30.s{background:#14325c;color:#fff}.who30.o{background:#e6f4ea;color:#1d6b3d;border:1px solid #257d49}
 .pe30t{display:flex;gap:10px;margin:0 0 14px;flex-wrap:wrap}
@@ -9886,6 +10000,39 @@ tr.off30 td{color:#5f6b7a}
 #pe30p .ft a{color:#1d4f91;cursor:pointer;font-size:14px;text-decoration:underline}
 @media(max-width:1100px){.rp30{grid-template-columns:1fr}.rls30{max-height:260px}.pe30c .cs{grid-template-columns:1fr 1fr}.qg30{grid-template-columns:1fr 1fr}.meta30{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){.ti30{grid-template-columns:1fr;padding-left:12px}.fm30.g2{grid-template-columns:1fr}.qg30{grid-template-columns:1fr}.pe30c .cs{grid-template-columns:1fr}.top30 input{width:100%}}
+</style>
+<style>
+/* ===== V31 選船：搜尋框可下拉、依船種分區 ===== */
+.cb31{position:sticky;top:-16px;z-index:4;background:#fff;padding:6px 0 8px;margin:-6px 0 4px}
+.cbi31{position:relative}
+.cb31 .wz12-q{margin-bottom:0;padding-right:96px;border:1px solid var(--ctl,#7f8a98);border-radius:8px}
+.cb31 .dd31b{position:absolute;right:1px;top:1px;bottom:1px;width:48px;border:0;border-left:1px solid var(--ctl,#7f8a98);background:#f3f6fa;border-radius:0 7px 7px 0;cursor:pointer;font-size:14px;color:#1d2733}
+.cb31 .dd31b:hover,.cb31 .dd31b.on{background:#e3ecf8}
+.cb31 .cx31{position:absolute;right:54px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:16px;line-height:1;color:#4a5563;cursor:pointer;padding:8px 10px;border-radius:6px}
+.cb31 .cx31:hover{background:#eef2f7}
+.cb31 [hidden]{display:none}
+.nt31{background:#eef4fb;border:1px solid #c9d7ea;border-radius:8px;padding:8px 12px;margin-bottom:12px;color:#1c2b3a;font-size:15px;line-height:1.6}
+.nt31 b{color:#14325c}
+.sg31{margin:0 0 12px}
+.sg31[hidden],.sg31 .bbtn[hidden],.e31[hidden]{display:none!important}
+.sh31{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:16px;font-weight:700;color:#1d2733;padding-bottom:4px;border-bottom:1px solid #e3e8ef}
+.sh31 i{width:14px;height:14px;border-radius:4px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
+.sh31 span{color:#5a6574;font-weight:400;font-size:14px}
+.sg31 .bgrid8{margin-bottom:0}
+#dd31{position:fixed;z-index:3200;background:#fff;border:1px solid var(--ctl,#7f8a98);border-radius:8px;box-shadow:0 10px 28px rgba(15,25,40,.22);overflow:auto;display:none;overscroll-behavior:contain}
+#dd31.on{display:block}
+#dd31 .dg31{position:sticky;top:0;z-index:1;display:flex;gap:8px;align-items:center;background:#eef2f7;font-size:14px;font-weight:700;color:#1d2733;padding:6px 12px;border-bottom:1px solid #dde3ec}
+#dd31 .dg31 span{font-weight:400;color:#5a6574;font-size:13px}
+#dd31 .do31{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;border-bottom:1px solid #eef1f5}
+#dd31 .do31:hover,#dd31 .do31.act{background:#e3ecf8}
+#dd31 .do31 i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);flex:none}
+#dd31 .do31 b{font-size:16px;white-space:nowrap}
+#dd31 .do31 span{color:#3a4756;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dd31 .do31 small{margin-left:auto;color:#5a6574;font-size:13px;white-space:nowrap}
+#dd31 .dn31{padding:12px 14px;color:#5a6574}
+@media (max-width:700px){.cb31 .wz12-q{font-size:16px}#dd31 .do31{flex-wrap:wrap}#dd31 .do31 small{margin-left:22px;width:100%}}
+/* 選單名稱改長，字略縮、留住右邊的 › 與待審數字 */
+#nav a.pe30n{font-size:14px;padding-left:11px;padding-right:4px}#nav a.pe30n .cnt{margin-left:4px;padding:0 6px}#nav a.pe30n .ar29{padding-left:3px}
 </style>
 </body>
 </html>
