@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V27</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V29</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -9143,6 +9143,114 @@ startApp = function () { _sa27(); try { test27(); } catch (e) { console.error(e)
 const _ab27 = showAbout;
 showAbout = function () { _ab27(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V27</b>：申請帳號防呆（統編 8 碼數字、公司電話可加分機、手機可輸入國際號碼、密碼需大小寫英文＋數字＋符號 8 碼以上）、新增測試航商帳號 test。</div>`); };
 
+
+/* ===================== V28：115/12/18 選單順序比照舊系統；移除行政作業、工程管理、通行證、大小金交通船 ===================== */
+const NAVORD28 = [
+  ['快速選單', ['dash', 'board']],
+  ['港灣作業', ['apply', 'map', 'voyage', 'moving', 'berthgrid', 'tug', 'harborfee', 'service', 'sand', 'yacht20', 'vstats', 'dutylog', 'roster', 'backup20']],
+  ['棧埠作業', ['cargo', 'weigh', 'ware', 'yard', 'cargostat']],
+  ['旅客作業', ['flight', 'led', 'prpt25', 'stat19', 'stats', 'pax']],
+  ['帳務作業', ['billing', 'actual', 'otherfee', 'sur20', 'feerpt']],
+  ['訊息通知', ['an19', 'mail19', 'notifylog']],
+  ['系統管理', ['company', 'users', 'roles', 'master', 'codes', 'logs', 'params', 'loginlog', 'noticeadm', 'icon21', 'api', 'monitor', 'imports']],
+];
+const NAME28 = { harborfee: '港灣費用計算', sand: '砂石碼頭船席預約', prpt25: '小三通進出港旅客統計報表', stat19: '小三通統計總表', pax: '每日入出境旅客', led: '航班資訊看板（LED）維護', voyage: '船舶進出港航次資料', moving: '船舶動態資料維護', berthgrid: '船舶靠泊船席（今日船席）', tug: '拖船工作紀錄', vstats: '港灣查詢統計', cargostat: '棧埠統計作業', stats: '小三通載客率分析' };
+const NOGRP28 = ['行政作業', '工程管理', '通行證作業', '內部行政'];
+function nav28() {
+  if (NAV14.n28) return;
+  const lbl = {}; NAV14.forEach(([, its]) => its.forEach(([k, t]) => { lbl[k] = lbl[k] || t; }));
+  Object.assign(lbl, NAME28);
+  const out = NAVORD28.map(([g, ks]) => [g, ks.filter(k => VIEWS[k] || GM[k]).map(k => [k, lbl[k] || (typeof navName19 === 'function' ? navName19(k) : k)])]);
+  NAV14.splice(0, NAV14.length, ...out); NAV14.n28 = 1;
+  ['ppass', 'pferry'].forEach(k => { const i = PUB14.findIndex(p => p[0] === k); if (i >= 0) PUB14.splice(i, 1); });
+  Object.assign(NAVX19, { prpt25: NAME28.prpt25, stat19: NAME28.stat19 });
+}
+nav28();
+// 個人帳號設定、公開功能、登出系統放在最下面（同舊系統）
+const _rn28 = renderNav;
+renderNav = function () {
+  nav28(); _rn28();
+  if (!me().r2) return;
+  const nv = $('#nav .n14'); if (!nv) return;
+  const pg = nv.querySelector('.n14g.pub'), pi = nv.querySelector('.n14i.pub');
+  if (pg) { pg.childNodes[0].nodeValue = '公開功能'; }
+  nv.insertAdjacentHTML('beforeend', `<a class="n14x ${VIEW === 'profile' ? 'on' : ''}" onclick="go('profile')">個人帳號設定</a>`);
+  if (pg) nv.appendChild(pg); if (pi) nv.appendChild(pi);
+  nv.insertAdjacentHTML('beforeend', `<a class="n14x" onclick="logout()">登出系統</a>`);
+};
+const _ab28 = showAbout;
+showAbout = function () { _ab28(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V28</b>：左側選單順序比照舊系統（快速選單、港灣作業、棧埠作業、旅客作業、帳務作業、訊息通知、系統管理、個人帳號設定、公開功能、登出系統）；移除行政作業、工程管理、通行證作業、大小金交通船。</div>`); };
+
+
+/* ===================== V29：115/12/18 左側選單滑過展開（同舊系統），點了直接進申請畫面 ===================== */
+// 第 2 層：計畫；第 3 層：申請／代申請／審核
+const FLY29 = [
+  ['進港預報計畫', [['進港預報申請', 'ap', '進港預報'], ['進港預報代申請', 'proxy', '進港預報'], ['進港預報申請審核', 'rv', '預報']]],
+  ['進港航行計畫', [['進港申請', 'ap', '進港'], ['進港代申請', 'proxy', '進港'], ['進港申請審核', 'rv', '進港審核']]],
+  ['移泊航行計畫', [['移泊申請', 'ap', '移泊'], ['移泊代申請', 'proxy', '移泊'], ['移泊申請審核', 'rv', '移泊申請']]],
+  ['出港預報計畫', [['出港預報申請審核', 'rv', '預報']]],
+  ['出港航行計畫', [['出港申請（改出港時間）', 'ap', '出港'], ['出港代申請（改出港時間）', 'proxy', '出港'], ['出港申請審核', 'rv', '出港審核'], ['改出港時間審核', 'rv', '改出港時間']]],
+];
+function flyItems29() {
+  const staff = isStaff(), ap = can14('apply') && canEdit(), rv = canRv15();
+  return FLY29.map(([g, its]) => [g, its.filter(([, t]) => t === 'ap' ? ap && !staff : t === 'proxy' ? ap && staff : rv)]).filter(([, its]) => its.length);
+}
+function fly29Html() {
+  const L = flyItems29(); if (!L.length) return '';
+  return `<div class="fly29" onmouseenter="flyPos29(this)" onmouseleave="this.classList.remove('shut','open');this.querySelectorAll('.f2i.open').forEach(x=>x.classList.remove('open'))">
+    <a class="fh29" onclick="flyTap29(this.parentNode)">預報/進港/出港/移泊<span class="ar29">›</span></a>
+    <div class="f229">${L.map(([g, its], gi) => `<div class="f2i" onmouseenter="this.parentNode.querySelectorAll('.f2i.open').forEach(x=>x!==this&&x.classList.remove('open'))"><a class="f2h" onclick="this.parentNode.classList.toggle('open')">${esc(g)}<span class="ar29">›</span></a>
+      <div class="f329">${its.map(([t, k, a]) => `<a onclick="flyGo29('${k}','${a}',this)">${esc(t)}</a>`).join('')}</div></div>`).join('')}</div></div>`;
+}
+function flyPos29(el) {
+  const f = el.querySelector('.f229'); if (!f) return;
+  if (innerWidth <= 900) { f.style.top = f.style.left = ''; return; }
+  const r = el.getBoundingClientRect(); f.style.left = (r.right - 2) + 'px'; f.style.top = Math.max(60, Math.min(r.top, innerHeight - f.offsetHeight - 10)) + 'px';
+}
+function flyTap29(el) { el.classList.remove('shut'); el.classList.toggle('open'); flyPos29(el); }
+function flyGo29(k, a, el) {
+  el.closest('.fly29')?.classList.add('shut'); el.closest('.fly29')?.classList.remove('open');
+  document.querySelector('nav')?.classList.remove('open');
+  if (k === 'rv') { RV15.k = a; OPS21.tab = 'list'; OPS21.keep = true; go('map'); return; }
+  if (VIEW !== 'apply') go('apply');
+  setTimeout(() => {
+    if (!canEdit()) return;
+    if (wzPorts20().length >= 2) { WZP20 = { kind: a, on: false }; WZ = { step: 0, kind: a, shipId: '', d: {}, q: '', err: '' }; wzPortGo20(CP15()); }
+    else wiz12(a);
+  }, 60);
+}
+// 改出港、移泊：只列出符合條件的船；預報：不列小船
+const okShip29 = (k, id) => { const act = activeV12(id), s = ship(id);
+  return k === '出港' ? act.length > 0 : k === '移泊' ? act.some(v => v.move === '靠泊') : k === '進港預報' ? mode(s) !== 'small' : true; };
+const NOSHIP29 = { '出港': '沒有已核准、還沒出港的單', '移泊': '沒有靠泊中的船', '進港預報': '小船不需要預報' };
+const _wsh29 = wzShip;
+wzShip = function (id, auto) {
+  if (NOSHIP29[WZ.kind] && !okShip29(WZ.kind, id)) { toast(`${ship(id).name}：${NOSHIP29[WZ.kind]}，請改選其他項目`); WZ.kind = ''; }
+  return _wsh29(id, auto);
+};
+const _wd29 = wzDraw;
+wzDraw = function () {
+  _wd29();
+  if (WZ.step !== 1 || !NOSHIP29[WZ.kind]) return;
+  const g = $('#modal .bgrid8'); if (!g) return;
+  let n = 0;
+  g.querySelectorAll('.bbtn').forEach(b => { const m = (b.getAttribute('onclick') || '').match(/wzShip\('([^']+)'/); if (!m) return; if (okShip29(WZ.kind, m[1])) n++; else b.remove(); });
+  const kn = { '出港': '改出港時間', '移泊': '移泊申請', '進港預報': '進港預報' }[WZ.kind];
+  g.insertAdjacentHTML('beforebegin', `<div class="nt29">${kn}：只列出可以辦的船（${n} 艘）。${n ? '' : NOSHIP29[WZ.kind] + '。'}</div>`);
+  if (!n) g.innerHTML = '<div class="empty">目前沒有可以辦理的船</div>';
+};
+// 放進左側選單「港灣作業」第一項
+const _rn29 = renderNav;
+renderNav = function () {
+  _rn29();
+  if (!me().r2) return;
+  const gh = [...document.querySelectorAll('#nav .n14g')].find(x => x.textContent.trim().startsWith('港灣作業'));
+  const box = gh && gh.nextElementSibling; if (!box || !box.classList.contains('n14i')) return;
+  const h = fly29Html(); if (h) box.insertAdjacentHTML('afterbegin', h);
+};
+const _ab29 = showAbout;
+showAbout = function () { _ab29(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V29</b>：左側「港灣作業」加「預報／進港／出港／移泊」滑過展開選單（同舊系統：進港預報、進港、移泊、出港預報、出港各計畫的申請／代申請／審核），點了直接打開申請畫面或審核清單。</div>`); };
+
 // ---------- 啟動（移到所有版本程式載入之後） ----------
 try { startApp(); } catch (e) { console.error(e); }
 try { if (me().r2 && sessionStorage.getItem('kmpop26') !== me().id) setTimeout(() => { if (!$('#modal').classList.contains('on')) pop26(me()); }, 700); } catch (e) {}
@@ -9203,6 +9311,37 @@ input.pi26{margin-top:6px}
 .wz15-box.w26 .wz12-sec small{font-weight:400;color:#5a6574;font-size:13px}
 .n26{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#1d4f91;color:#fff;font-style:normal;font-size:14px}
 .w26e{color:#b71c1c;font-weight:700;margin-top:6px}
+</style>
+<style>/* V28 */
+#nav .n14x{display:block;color:#fff;font-size:16px;font-weight:700;letter-spacing:1px;padding:11px 12px;cursor:pointer;border-radius:8px;text-decoration:none}
+#nav .n14x:hover{background:rgba(255,255,255,.08)}#nav .n14x.on{background:rgba(255,255,255,.16)}
+</style>
+<style>
+/* V29 滑過展開選單 */
+.fly29{position:relative}
+.fly29 .fh29,.fly29 .f2h{display:flex;align-items:center;cursor:pointer}
+.fly29 .ar29{margin-left:auto;padding-left:10px;font-size:18px;line-height:1}
+.fly29 .fh29{font-weight:700;color:#0b3a6e;white-space:nowrap;letter-spacing:0}
+.fly29:hover>.fh29,.fly29.open>.fh29{background:#e8f0fa}
+.f229{display:none;position:fixed;z-index:3000;min-width:210px;background:#fff;border:1px solid #9fb3c8;border-radius:10px;box-shadow:0 8px 24px rgba(10,30,60,.22);padding:6px}
+.fly29:hover .f229,.fly29.open .f229{display:block}
+.fly29.shut .f229{display:none!important}
+.f2i{position:relative}
+.f2i>.f2h{padding:11px 14px;border-radius:8px;color:#14243a;font-size:16px;font-weight:700}
+.f2i:hover>.f2h,.f2i.open>.f2h{background:#1d4f91;color:#fff}
+.f329{display:none;position:absolute;left:100%;top:-7px;margin-left:4px;min-width:220px;background:#fff;border:1px solid #9fb3c8;border-radius:10px;box-shadow:0 8px 24px rgba(10,30,60,.22);padding:6px}
+.f329::before{content:'';position:absolute;left:-8px;top:0;bottom:0;width:8px}
+.f2i:hover>.f329,.f2i.open>.f329{display:block}
+.f329 a{display:block;padding:11px 14px;border-radius:8px;color:#14243a;font-size:16px;cursor:pointer;white-space:nowrap}
+.f329 a:hover{background:#e8f0fa;color:#0b3a6e;text-decoration:underline}
+.nt29{background:#eef4fb;border:1px solid #c9d7ea;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:#1c2b3a}
+@media(max-width:900px){
+  .f229{position:static;box-shadow:none;border:0;padding:0 0 0 10px;min-width:0}
+  .fly29:hover .f229{display:none}.fly29.open .f229{display:block}
+  .f329{position:static;margin:0 0 0 12px;box-shadow:none;border:0;padding:0;min-width:0}
+  .f2i:hover>.f329{display:none}.f2i.open>.f329{display:block}
+  .f329 a{white-space:normal}
+}
 </style>
 </body>
 </html>
