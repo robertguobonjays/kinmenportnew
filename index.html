@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V29</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V30</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -9251,6 +9251,431 @@ renderNav = function () {
 const _ab29 = showAbout;
 showAbout = function () { _ab29(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V29</b>：左側「港灣作業」加「預報／進港／出港／移泊」滑過展開選單（同舊系統：進港預報、進港、移泊、出港預報、出港各計畫的申請／代申請／審核），點了直接打開申請畫面或審核清單。</div>`); };
 
+
+/* ===================== V30：115/12/18 權限劃分（角色新增／停用、功能勾選）、登入帳號建立管理（不刪帳號、管理員重設密碼）、
+   預報/進港/出港/移泊 合併（港灣申請／代申請／審核／回報作業）、選單滑過改成一次展開的面板（不會跑掉） ===================== */
+
+// ---------- 共用：以「進出港」模組判斷身分（不受目前畫面影響） ----------
+const lg30 = () => (me().r2 ? leg14(me().r2, 'apply') : '訪客');
+const stf30 = () => ['管理者', '審核員'].includes(lg30());
+const ro30 = () => lg30() === '海關';
+const rv30 = () => stf30() && myR2() !== '港務台值班';
+const OPB30 = ['航商', '船務代理', '小船業者'];
+
+// ---------- 1. 角色（權限劃分） ----------
+const LVG30 = [
+  ['港務處（管理）', ['系統管理者', '港務處主管']],
+  ['港務處（審核承辦）', ['港航承辦']],
+  ['港務處（一般承辦）', ['港務台值班', '帳務承辦', '棧埠承辦', '通行證承辦']],
+  ['業者', ['航商', '船務代理', '小船業者']],
+  ['外部機關', ['協辦機關']],
+];
+const LVD30 = {
+  '系統管理者': ['全部功能可操作，含帳號與權限設定', '全部資料'],
+  '港務處主管': ['可審核、可代申請；系統管理只能查看', '全部資料'],
+  '港航承辦': ['可審核、可代申請', '全部資料'],
+  '港務台值班': ['可代申請、登錄實際進出港，不能審核', '全部資料'],
+  '帳務承辦': ['帳務可操作；進出港只能查看', '全部資料'],
+  '棧埠承辦': ['棧埠可操作；進出港只能查看', '全部資料'],
+  '通行證承辦': ['通行證可操作', '全部資料'],
+  '航商': ['只能申請，不能審核', '只看本公司的船'],
+  '船務代理': ['只能申請，不能審核', '本公司＋受託的船'],
+  '小船業者': ['只能申請（小船免預報）', '只看自己的船'],
+  '協辦機關': ['只能查看，不能修改', '全部資料（唯讀）'],
+};
+const TREEL30 = { apply: '預報/進港/出港/移泊：申請、代申請、申請單查詢', map: '預報/進港/出港/移泊：審核、回報（船席指派、實際進出港）' };
+const navKeys30 = g => ((NAV14.find(x => x[0] === g) || [])[1] || []).map(i => i[0]);
+const rk30 = u => (u && u.r30 && S.rc30 && S.rc30[u.r30] ? u.r30 : (u && u.r2) || '');
+const rc30 = u => (S.rc30 || {})[rk30(u)];
+function mig30() {
+  if (!S.rc30) {
+    const t0 = Date.now() - 40 * 864e5; S.rc30 = {}; S.rl30 = [];
+    R2L.forEach(r => { S.rc30[r] = { on: true, base: r, hide: [], sys: true, cAt: t0, cBy: '系統', at: t0, by: '系統' }; S.rl30.push(r); });
+    (S.roles2 || []).filter(r => !R2L.includes(r)).forEach(r => { S.rc30[r] = { on: true, base: '港航承辦', hide: [], sys: false, cAt: t0, cBy: '系統', at: t0, by: '系統' }; S.rl30.push(r);
+      S.users.forEach(u => { if (u.r2 === r) { u.r30 = r; u.r2 = '港航承辦'; } }); });
+    const ex = '港灣審核（不含帳務、棧埠）';
+    S.rc30[ex] = { on: true, base: '港航承辦', hide: navKeys30('帳務作業').concat(navKeys30('棧埠作業')), sys: false, cAt: Date.now() - 3 * 864e5, cBy: '王志明', at: Date.now() - 3 * 864e5, by: '王志明' };
+    S.rl30.push(ex);
+    save();
+  }
+  R2L.forEach(r => { if (!S.rc30[r]) { S.rc30[r] = { on: true, base: r, hide: [], sys: true, cAt: Date.now(), cBy: '系統', at: Date.now(), by: '系統' }; S.rl30.push(r); } });
+}
+// 權限：角色裡取消勾選的功能就不顯示
+let NOHIDE30 = false;
+const _can30 = can14;
+can14 = function (v) {
+  const ok = _can30(v);
+  if (!ok || NOHIDE30 || PUBV.has(v) || v === 'dash' || v === 'profile') return ok;
+  if (typeof S === 'undefined' || !S || !S.rc30) return ok;
+  const u = me(); if (!u || !u.r2) return ok;
+  const c = rc30(u); return !(c && (c.hide || []).includes(v));
+};
+// 這個層級「最多」可以開放哪些功能
+const allKeys30 = () => NAV14.flatMap(([, its]) => its.map(i => i[0]));
+function allow30(base) {
+  const cur = S.cur, t = { id: '__t30', account: '__t30', name: '', r2: base, role: leg14(base, 'dash'), ports: PORTS16.slice(), port: '水頭', company: '', unit: '', types: [], ships: [], status: '啟用' };
+  S.users.push(t); S.cur = t.id; NOHIDE30 = true; const out = {};
+  try { allKeys30().forEach(v => { try { out[v] = !!can14(v); } catch (e) { out[v] = false; } }); }
+  finally { NOHIDE30 = false; const i = S.users.indexOf(t); if (i >= 0) S.users.splice(i, 1); S.cur = cur; }
+  return out;
+}
+
+let R30 = { sel: '', q: '', d: null, open: {} };
+const lvOpts30 = (cur, dis) => LVG30.map(([g, bs]) => `<optgroup label="${g}">${bs.map(b => `<option value="${b}" ${b === cur ? 'selected' : ''}>${b}</option>`).join('')}</optgroup>`).join('');
+function draft30(n) { const c = S.rc30[n]; return { name0: n, name: n, base: c.base, hide: (c.hide || []).slice() }; }
+const dirty30 = () => { const d = R30.d; if (!d || !S.rc30[d.name0]) return false; const c = S.rc30[d.name0]; return d.name !== d.name0 || d.base !== c.base || d.hide.slice().sort().join() !== (c.hide || []).slice().sort().join(); };
+function sel30(i) {
+  const n = S.rl30[i]; if (!n || n === R30.sel) return;
+  if (dirty30() && !confirm('這個角色的設定還沒儲存，確定要切換？（沒儲存的會不見）')) return;
+  R30.sel = n; R30.d = null; render();
+}
+VIEWS.roles = () => {
+  mig30();
+  const ed = myLvl('roles') === '●', q = R30.q.trim();
+  if (!R30.sel || !S.rc30[R30.sel]) R30.sel = S.rl30[0];
+  if (!R30.d || R30.d.name0 !== R30.sel) R30.d = draft30(R30.sel);
+  const d = R30.d, c = S.rc30[R30.sel], al = allow30(d.base), bound = S.users.filter(u => u.r2 && u.id !== '__t30' && rk30(u) === R30.sel);
+  const list = S.rl30.map((n, i) => [n, i]).filter(([n]) => !q || n.includes(q));
+  const box = st => `<span class="cb30 ${st}"></span>`;
+  const tree = NAV14.map(([g, its], gi) => {
+    const ok = its.filter(([k]) => al[k]), on = ok.filter(([k]) => !d.hide.includes(k));
+    const st = !ok.length ? 'dis' : on.length === ok.length ? 'on' : on.length ? 'part' : '';
+    const open = R30.open[g];
+    return `<div class="tg30 ${open ? 'open' : ''} ${ok.length ? '' : 'none'}"><div class="th30"><a class="ar30" onclick="R30.open['${g}']=!R30.open['${g}'];render()">›</a>
+      <a class="tl30" ${ed && ok.length ? `onclick="togG30(${gi})"` : ''}>${box(st)}<b>${esc(g)}</b></a><span class="tn30" onclick="R30.open['${g}']=!R30.open['${g}'];render()">${ok.length ? `開放 ${on.length}／${ok.length} 項` : '此層級不能使用'}</span></div>
+      ${open ? `<div class="ti30">${its.map(([k, t]) => { const a = al[k], lock = k === 'dash', ch = a && !d.hide.includes(k);
+        return `<a class="it30 ${ch ? 'on' : ''} ${a ? '' : 'dis'}" ${ed && a && !lock ? `onclick="tog30('${k}')"` : ''}>${box(a ? (ch ? 'on' : '') : 'dis')}<span>${esc(TREEL30[k] || t)}${lock ? '<small>（登入後首頁，固定開放）</small>' : a ? '' : '<small>（此層級不能使用）</small>'}</span></a>`; }).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const lv = LVD30[d.base] || ['', ''];
+  return `<div class="title"><h2>權限劃分</h2><span class="sub">先選角色，再勾選這個角色可以看到哪些功能</span></div>
+  <div class="rp30">
+    <div class="card rl30w"><div class="hd30"><b>角色清單</b>${ed ? '<button class="btn p" onclick="newRole30()">＋ 新增角色</button>' : ''}</div>
+      <div class="q30"><input placeholder="搜尋角色名稱" value="${esc(R30.q)}" oninput="R30.q=this.value;clearTimeout(window._q30);window._q30=setTimeout(()=>{render();const i=document.querySelector('.q30 input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)"><button class="btn" onclick="R30.q='';render()">清除</button></div>
+      <div class="rls30">${list.map(([n, i]) => { const x = S.rc30[n], cnt = S.users.filter(u => u.r2 && rk30(u) === n).length;
+        return `<a class="${n === R30.sel ? 'on' : ''}" onclick="sel30(${i})"><span class="nm"><b>${esc(n)}</b><small>${x.sys ? '系統內建' : '比照 ' + esc(x.base)}｜${cnt} 人</small></span><em class="${x.on ? 'y' : 'n'}">${x.on ? '啟用' : '停用'}</em></a>`; }).join('') || '<div class="empty">找不到符合的角色</div>'}</div></div>
+    <div class="card rr30">
+      <div class="top30"><label>目前設定角色</label><input id="rn30" value="${esc(d.name)}" ${ed && !c.sys ? '' : 'disabled'} oninput="R30.d.name=this.value"><em class="${c.on ? 'y' : 'n'}">${c.on ? '啟用' : '停用'}</em>
+        ${ed ? `<span class="bt30">${R30.sel === '系統管理者' ? '' : `<button class="btn ${c.on ? 'o30' : 'g'}" onclick="onoff30()">${c.on ? '停用此角色' : '啟用此角色'}</button>`}<button class="btn p" onclick="save30()">儲存權限設定</button></span>` : ''}</div>
+      <div class="muted small">綁定使用者：${bound.length} 人${bound.length ? '（' + bound.slice(0, 8).map(u => esc(u.name)).join('、') + (bound.length > 8 ? '…' : '') + '）' : ''}${c.sys ? '｜系統內建角色：名稱與層級不能改，功能可以勾選' : ''}</div>
+      ${!c.on ? '<div class="rof30">這個角色已停用：綁定的帳號都不能登入</div>' : ''}
+      <div class="sec30"><h3>權限層級</h3>
+        <div class="lv30"><select ${ed && !c.sys ? '' : 'disabled'} onchange="R30.d.base=this.value;render()">${lvOpts30(d.base)}</select>
+          <div><div><b>可以做什麼：</b>${lv[0]}</div><div><b>看得到的資料：</b>${lv[1]}</div><div class="muted small">港區範圍在「登入帳號建立管理」每個人分別設定</div></div></div></div>
+      <div class="sec30"><h3>功能開放（左側選單）<span class="sp"></span><a class="lk30" onclick="NAV14.forEach(([g])=>R30.open[g]=true);render()">全部展開</a><a class="lk30" onclick="R30.open={};render()">全部收合</a></h3>
+        <div class="tr30">${tree}</div></div>
+      <div class="meta30"><div><label>建立時間</label><span>${c.cAt ? fmt(c.cAt) : ''}</span></div><div><label>建立人員</label><span>${esc(c.cBy || '')}</span></div>
+        <div><label>最後修改時間</label><span>${c.at ? fmt(c.at) : ''}</span></div><div><label>最後修改人員</label><span>${esc(c.by || '')}</span></div></div>
+    </div></div>`;
+};
+function tog30(k) { const h = R30.d.hide, i = h.indexOf(k); if (i >= 0) h.splice(i, 1); else h.push(k); render(); }
+function togG30(gi) {
+  const its = NAV14[gi][1], al = allow30(R30.d.base), ok = its.filter(([k]) => al[k] && k !== 'dash').map(([k]) => k), h = R30.d.hide;
+  const allOn = ok.every(k => !h.includes(k));
+  ok.forEach(k => { const i = h.indexOf(k); if (allOn && i < 0) h.push(k); if (!allOn && i >= 0) h.splice(i, 1); });
+  R30.open[NAV14[gi][0]] = true; render();
+}
+function save30() {
+  const d = R30.d, c = S.rc30[d.name0], nm = (d.name || '').trim();
+  if (!nm) { toast('請輸入角色名稱'); return; }
+  if (nm !== d.name0 && S.rc30[nm]) { toast('角色名稱重複'); return; }
+  const al = allow30(d.base), hide = d.hide.filter(k => al[k]);
+  const ch = []; if (nm !== d.name0) ch.push(`名稱 ${d.name0} → ${nm}`); if (d.base !== c.base) ch.push(`層級 ${c.base} → ${d.base}`);
+  const add = hide.filter(k => !(c.hide || []).includes(k)), rm = (c.hide || []).filter(k => !hide.includes(k));
+  if (add.length) ch.push('關閉 ' + add.map(navName19).join('、')); if (rm.length) ch.push('開放 ' + rm.map(navName19).join('、'));
+  if (c.sys && (nm !== d.name0 || d.base !== c.base)) { toast('系統內建角色名稱與層級不能修改'); return; }
+  if (rk30(me()) === d.name0 && hide.some(k => ['roles', 'users'].includes(k))) { toast('不能把自己目前角色的「權限劃分」或「帳號管理」關掉'); return; }
+  c.base = d.base; c.hide = hide; c.at = Date.now(); c.by = me().name;
+  S.users.forEach(u => { if (u.r30 === d.name0) { u.r30 = nm; u.r2 = c.base; } });
+  if (nm !== d.name0) { S.rc30[nm] = c; delete S.rc30[d.name0]; S.rl30[S.rl30.indexOf(d.name0)] = nm; R30.sel = nm; }
+  log('修改權限設定', nm, ch.join('；') || '無變更'); save(); R30.d = null; render(); toast(`已儲存「${esc(nm)}」的權限設定`, 'ok');
+}
+function onoff30() {
+  const n = R30.sel, c = S.rc30[n], cnt = S.users.filter(u => u.r2 && rk30(u) === n).length;
+  if (c.on && rk30(me()) === n) { toast('不能停用自己目前使用的角色'); return; }
+  if (c.on && !confirm(`確定停用「${n}」？\n綁定的 ${cnt} 個帳號將不能登入（帳號資料會保留，之後可再啟用）。`)) return;
+  c.on = !c.on; c.at = Date.now(); c.by = me().name; log(c.on ? '啟用角色' : '停用角色', n); save(); render(); toast(`已${c.on ? '啟用' : '停用'}「${esc(n)}」`, 'ok');
+}
+function newRole30() {
+  modal('新增角色', `<div class="fm30">
+    <div class="f"><label>角色名稱 <i>*</i></label><input id="nr30n" placeholder="例：料羅港務所承辦"></div>
+    <div class="f"><label>權限層級（比照） <i>*</i></label><select id="nr30b" onchange="$('#nr30d').innerHTML=lvTxt30(this.value)">${lvOpts30('港航承辦')}</select><div id="nr30d" class="lvd30">${lvTxt30('港航承辦')}</div></div>
+    <div class="f"><label>功能勾選</label><select id="nr30c"><option value="">這個層級可用的功能全部開放</option>${S.rl30.map(n => `<option value="${esc(n)}">比照「${esc(n)}」的勾選</option>`).join('')}</select></div>
+    <div id="nr30e" class="err14"></div></div>`,
+    `<button class="btn lg" onclick="closeModal()">取消</button><button class="btn p lg" onclick="newRoleGo30()">建立</button>`);
+  setTimeout(() => $('#nr30n')?.focus(), 50);
+}
+const lvTxt30 = b => { const l = LVD30[b] || ['', '']; return `<b>可以做什麼：</b>${l[0]}<br><b>看得到的資料：</b>${l[1]}`; };
+function newRoleGo30() {
+  const n = $('#nr30n').value.trim(), b = $('#nr30b').value, cp = $('#nr30c').value, e = t => { $('#nr30e').textContent = t; };
+  if (!n) return e('請輸入角色名稱'); if (S.rc30[n]) return e('角色名稱重複');
+  const al = allow30(b), hide = cp ? (S.rc30[cp].hide || []).filter(k => al[k]) : [];
+  S.rc30[n] = { on: true, base: b, hide, sys: false, cAt: Date.now(), cBy: me().name, at: Date.now(), by: me().name }; S.rl30.push(n);
+  log('新增角色', n, '層級 ' + b); save(); closeModal(); R30.sel = n; R30.d = null; R30.open = {}; render(); toast(`已新增角色「${esc(n)}」，請勾選可用的功能後按「儲存權限設定」`, 'ok');
+}
+
+// ---------- 2. 登入帳號建立管理（不刪帳號、可停用／啟用、管理員重設密碼） ----------
+let U30 = { f: { r: '', a: '', c: '', n: '', st: '' }, q: { r: '', a: '', c: '', n: '', st: '' } };
+const st30 = u => (u.lockUntil > Date.now() ? '鎖定中' : rc30(u) && rc30(u).on === false ? '角色停用' : u.status || '啟用');
+const stTag30 = s => `<span class="st30 ${s === '啟用' ? 'y' : s === '停用' ? 'n' : 'w'}">${s}</span>`;
+VIEWS.users = () => {
+  mig30();
+  const ed = myLvl('users') === '●', q = U30.q, f = U30.f;
+  const us = S.users.filter(u => u.r2 && u.id !== '__t30').filter(u => (!q.r || rk30(u) === q.r) && (!q.a || (u.account || '').toLowerCase().includes(q.a.toLowerCase()))
+    && (!q.c || (u.company || u.unit || '').includes(q.c)) && (!q.n || (u.name || '').includes(q.n)) && (!q.st || st30(u) === q.st));
+  window._ls30 = [['角色權限', '人員姓名', '帳號', '所屬公司／單位', '港區範圍', '狀態', '最後登入'], ...us.map(u => [rk30(u), u.name, u.account, u.company || u.unit || '', (u.ports || []).join('、'), st30(u), u.lastLogin ? fmt(u.lastLogin) : ''])];
+  return `<div class="title"><h2>登入帳號建立管理</h2><span class="sub">帳號不刪除；不用的帳號請「停用」，資料會保留</span></div>
+  <div class="card us30q"><h3 class="h30">查詢條件</h3><div class="qg30">
+    <div><label>角色權限</label><select onchange="U30.f.r=this.value"><option value="">全部角色</option>${S.rl30.map(n => `<option ${n === f.r ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <div><label>帳號</label><input value="${esc(f.a)}" oninput="U30.f.a=this.value" onkeydown="if(event.key==='Enter')q30()"></div>
+    <div><label>所屬公司／單位</label><input value="${esc(f.c)}" oninput="U30.f.c=this.value" onkeydown="if(event.key==='Enter')q30()"></div>
+    <div><label>人員姓名</label><input value="${esc(f.n)}" oninput="U30.f.n=this.value" onkeydown="if(event.key==='Enter')q30()"></div>
+    <div><label>狀態</label><select onchange="U30.f.st=this.value">${[['', '全部'], ['啟用', '啟用'], ['停用', '停用'], ['鎖定中', '鎖定中'], ['角色停用', '角色停用']].map(([v, t]) => `<option value="${v}" ${v === f.st ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="qb30"><button class="btn p" onclick="q30()">查詢</button><button class="btn" onclick="U30={f:{r:'',a:'',c:'',n:'',st:''},q:{r:'',a:'',c:'',n:'',st:''}};render()">清除</button></div></div></div>
+  <div class="card"><div class="hd30"><b>人員列表</b><span class="muted">共 ${us.length} 人</span><span class="sp"></span>${ed ? '<button class="btn p" onclick="ue30()">＋ 新增使用者</button>' : ''}<button class="btn" onclick="downloadCSV('登入帳號.csv',window._ls30)">匯出 Excel</button></div>
+    <div class="tbl"><table class="ls14 us30"><tr><th>角色權限</th><th>人員姓名</th><th>帳號</th><th>所屬公司／單位</th><th>港區範圍</th><th>狀態</th><th>最後登入</th><th>操作</th></tr>
+    ${us.map(u => { const s = st30(u), self = u.id === S.cur;
+      return `<tr class="${u.status === '停用' ? 'off30' : ''}"><td>${esc(rk30(u))}</td><td><b>${esc(u.name)}</b>${self ? '<small class="me30">（我）</small>' : ''}</td><td>${esc(u.account)}</td><td>${esc(u.company || u.unit || '')}</td><td>${esc((u.ports || ['水頭']).join('、'))}</td><td>${stTag30(s)}${u.mustChg30 ? '<div class="muted small">待本人變更密碼</div>' : ''}</td><td>${u.lastLogin ? fmt(u.lastLogin) : '<span class="muted">尚未登入</span>'}</td>
+      <td class="op30">${ed ? `<button class="btn s" onclick="ue30('${u.id}')">編輯</button><button class="btn s" onclick="pw30('${u.id}')">重設密碼</button>${self ? '' : u.status === '停用' ? `<button class="btn s g" onclick="uon30('${u.id}')">啟用</button>` : `<button class="btn s o30" onclick="uon30('${u.id}')">停用</button>`}${u.lockUntil > Date.now() ? `<button class="btn s" onclick="unlock30('${u.id}')">解除鎖定</button>` : ''}` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">找不到符合的帳號</td></tr>'}</table></div></div>`;
+};
+function q30() { U30.q = { ...U30.f }; render(); }
+function uon30(id) {
+  const u = S.users.find(x => x.id === id); if (!u || u.id === S.cur) return;
+  if (u.status !== '停用' && !confirm(`確定停用「${u.name}（${u.account}）」？\n停用後不能登入，資料會保留，之後可再啟用。`)) return;
+  u.status = u.status === '停用' ? '啟用' : '停用'; log(u.status === '停用' ? '停用帳號' : '啟用帳號', u.account); save(); render(); toast(`已${u.status}「${esc(u.name)}」`, 'ok');
+}
+function unlock30(id) { const u = S.users.find(x => x.id === id); u.lockUntil = 0; u.fail = 0; log('解除鎖定', u.account); save(); render(); toast('已解除鎖定', 'ok'); }
+// 新增／編輯
+function ue30(id) {
+  const u = id ? S.users.find(x => x.id === id) : null, r = u ? rk30(u) : '航商', ps = u ? (u.ports || ['水頭']) : ['水頭'];
+  const roleOpts = LVG30.map(([g, bs]) => { const rs = S.rl30.filter(n => bs.includes(S.rc30[n].base) && (S.rc30[n].on || n === r)); return rs.length ? `<optgroup label="${g}">${rs.map(n => `<option value="${esc(n)}" ${n === r ? 'selected' : ''}>${esc(n)}${S.rc30[n].on ? '' : '（已停用）'}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const own = new Set(u ? (u.ships || []) : []);
+  modal(u ? `編輯使用者：${esc(u.name)}` : '新增使用者', `<div class="fm30 g2">
+    <div class="f"><label>人員姓名 <i>*</i></label><input id="ue30n" value="${esc(u ? u.name : '')}"></div>
+    <div class="f"><label>帳號 <i>*</i></label><input id="ue30a" value="${esc(u ? u.account : '')}" ${u ? 'disabled' : ''} placeholder="英文、數字，3～30 碼">${u ? '<small>帳號建立後不能修改</small>' : ''}</div>
+    <div class="f full"><label>角色權限 <i>*</i></label><select id="ue30r" onchange="ue30Sync()" ${u && u.id === S.cur ? 'disabled' : ''}>${roleOpts}</select><div id="ue30lv" class="lvd30"></div></div>
+    <div class="f" id="ue30cw"><label>所屬公司 <i>*</i></label><select id="ue30c"><option value="">請選擇</option>${coList().map(c => `<option ${u && u.company === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+    <div class="f" id="ue30uw"><label>所屬單位</label><input id="ue30u" value="${esc(u ? u.unit || '' : '金門縣港務處 ')}"></div>
+    <div class="f"><label>Email <i>*</i></label><input id="ue30m" value="${esc(u ? u.email || '' : '')}" placeholder="name@example.com"></div>
+    <div class="f"><label>手機</label><input id="ue30p" value="${esc(u ? u.phone || '' : '')}" placeholder="例：0912-345678 或 +86 138-0000-0000"></div>
+    <div class="f"><label>港區範圍 <i>*</i></label><div class="chk">${PORTS16.map(p => `<label><input type="checkbox" class="ue30pt" value="${p}" ${ps.includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div></div>
+    <div class="f"><label>預設登入港區</label><select id="ue30d">${PORTS16.map(p => `<option ${(u ? u.port : '水頭') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+    <div class="f"><label>狀態</label><select id="ue30s" ${u && u.id === S.cur ? 'disabled' : ''}>${['啟用', '停用'].map(s => `<option ${(u ? u.status : '啟用') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="f full" id="ue30shw"><label>受託船舶（船務代理才需要）</label><div class="chk sh30">${S.ships.map(s => `<label><input type="checkbox" class="ue30sh" value="${s.id}" ${own.has(s.id) ? 'checked' : ''}>${esc(s.name)}</label>`).join('')}</div></div>
+    ${u ? '' : '<div class="f full note30">建立後系統會產生「臨時密碼」，請交給本人；本人第一次登入要先改成自己的密碼。</div>'}
+    <div id="ue30e" class="err14 full"></div></div>`,
+    `<button class="btn lg" onclick="closeModal()">取消</button><button class="btn p lg" onclick="ue30Save('${u ? u.id : ''}')">${u ? '儲存' : '建立帳號'}</button>`, true);
+  ue30Sync();
+}
+function ue30Sync() {
+  const r = $('#ue30r'); if (!r) return; const b = (S.rc30[r.value] || {}).base || '', op = OPB30.includes(b);
+  $('#ue30cw').style.display = op ? '' : 'none'; $('#ue30uw').style.display = op ? 'none' : ''; $('#ue30shw').style.display = b === '船務代理' ? '' : 'none';
+  $('#ue30lv').innerHTML = `層級：${esc(b)}｜` + lvTxt30(b).replace('<br>', '｜');
+}
+function ue30Save(id) {
+  const u = id ? S.users.find(x => x.id === id) : null, g = k => (($('#ue30' + k) || {}).value || '').trim(), e = t => { $('#ue30e').textContent = t; };
+  const role = $('#ue30r').value, rc = S.rc30[role], base = rc.base, op = OPB30.includes(base), acc = u ? u.account : g('a');
+  const o = { name: g('n'), email: g('m'), phone: g('p'), status: $('#ue30s').value, port: g('d'), ports: [...document.querySelectorAll('.ue30pt:checked')].map(x => x.value) };
+  if (!o.name) return e('請輸入人員姓名');
+  if (!u) { if (!/^[A-Za-z0-9._-]{3,30}$/.test(acc)) return e('帳號只能用英文、數字及 . _ -，3～30 碼'); if (S.users.some(x => (x.account || '').toLowerCase() === acc.toLowerCase())) return e('這個帳號已經有人使用'); }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) return e('Email 格式不正確');
+  if (o.phone && !/^[\d+\-\s()#]+$/.test(o.phone)) return e('手機只能輸入數字、＋、－、空白、括號');
+  if (!o.ports.length) return e('港區範圍至少要勾一個'); if (!o.ports.includes(o.port)) o.port = o.ports[0];
+  if (op) { o.company = g('c'); o.unit = ''; if (!o.company) return e('業者帳號請選所屬公司'); } else { o.unit = g('u'); o.company = ''; }
+  o.ships = base === '船務代理' ? [...document.querySelectorAll('.ue30sh:checked')].map(x => x.value) : [];
+  o.r2 = base; o.r30 = rc.sys ? '' : role;
+  if (u && u.id === S.cur) { o.status = u.status; o.r2 = u.r2; o.r30 = u.r30 || ''; }
+  if (u) { log('修改帳號', u.account, diff(u, o)); Object.assign(u, o); u.role = leg14(u.r2, 'dash'); save(); closeModal(); render(); toast('已儲存', 'ok'); return; }
+  const pw = gen30();
+  const nu = { id: 'u' + uid(), account: acc, role: leg14(base, 'dash'), types: [], pw, pwAt: 0, mustChg30: true, fail: 0, lockUntil: 0, lastLogin: 0, notifyPref: ['Email', '系統內'], cAt: Date.now(), cBy: me().name, ...o };
+  S.users.push(nu); log('新增帳號', acc, role); save(); render();
+  pwShow30(nu, pw, '帳號已建立');
+}
+// 重設密碼（管理員幫忙）
+function gen30() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', B = 'abcdefghijkmnpqrstuvwxyz', D = '23456789', Y = '!@#$%&*', r = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  const ch = [A, B, B, D, D, Y, A, B, D, B].map(s => s[r(s.length)]);
+  for (let i = ch.length - 1; i > 0; i--) { const j = r(i + 1); [ch[i], ch[j]] = [ch[j], ch[i]]; }
+  return ch.join('');
+}
+const pwOk30 = p => p.length >= 8 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p) && /[^A-Za-z0-9]/.test(p);
+function pw30(id) {
+  const u = S.users.find(x => x.id === id);
+  modal(`重設密碼：${esc(u.name)}（${esc(u.account)}）`, `<div class="fm30">
+    <label class="rd30"><input type="radio" name="pm30" value="g" checked onchange="$('#pw30c').style.display='none'"> 系統產生臨時密碼（建議）</label>
+    <label class="rd30"><input type="radio" name="pm30" value="c" onchange="$('#pw30c').style.display='';$('#pw30i').focus()"> 自己輸入新密碼</label>
+    <div id="pw30c" style="display:none" class="f"><input id="pw30i" type="text" placeholder="8 碼以上，含大小寫英文、數字、符號" autocomplete="off"></div>
+    <div class="note30">重設後：這個帳號的鎖定會一起解除；本人用新密碼登入後，系統會要求立即改成自己的密碼。</div>
+    <div id="pw30e" class="err14"></div></div>`,
+    `<button class="btn lg" onclick="closeModal()">取消</button><button class="btn p lg" onclick="pwGo30('${u.id}')">重設密碼</button>`);
+}
+function pwGo30(id) {
+  const u = S.users.find(x => x.id === id), m = (document.querySelector('input[name=pm30]:checked') || {}).value;
+  let p = gen30(); if (m === 'c') { p = $('#pw30i').value; if (!pwOk30(p)) { $('#pw30e').textContent = '密碼至少 8 碼，需同時有大寫英文、小寫英文、數字、符號（例：Abcd123!）'; return; } }
+  u.pw = p; u.pwAt = 0; u.mustChg30 = true; u.fail = 0; u.lockUntil = 0;
+  log('重設密碼', u.account, '管理員重設'); notify14('系統內', u, '密碼重設通知', '您的密碼已由系統管理者重設，請用臨時密碼登入後立即變更。'); save(); render();
+  pwShow30(u, p, '密碼已重設');
+}
+function pwShow30(u, p, t) {
+  modal(t, `<div class="pws30"><div>${esc(u.name)}（帳號 <b>${esc(u.account)}</b>）的臨時密碼：</div><div class="pw30v" id="pw30v">${esc(p)}</div>
+    <button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('pw30v').textContent).then(()=>toast('已複製','ok'))">複製密碼</button>
+    <ul><li>這個密碼<b>只顯示這一次</b>，請交給本人（當面或電話告知，不要寫在信裡）。</li><li>本人第一次登入後，系統會要求改成自己的密碼。</li></ul></div>`,
+    `<button class="btn p lg" onclick="closeModal()">我已記下</button>`);
+}
+// 第一次登入／被重設：強制變更密碼
+function pwForce30(u) {
+  if (!u || !u.mustChg30 || me().id !== u.id) return;
+  modal('請先設定新密碼', `<div class="fm30"><p style="font-size:17px;margin:0 0 10px">您目前使用的是臨時密碼，請先改成自己的密碼才能繼續使用。</p>
+    <div class="f"><label>新密碼</label><input id="pf30a" type="password" autocomplete="new-password"></div>
+    <div class="f"><label>再輸入一次</label><input id="pf30b" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')pfGo30()"></div>
+    <div class="muted small">至少 8 碼，需含英文大小寫、數字及符號（例：Abcd123!）</div><div id="pf30e" class="err14"></div></div>`,
+    `<button class="btn lg" onclick="logout()">先登出</button><span style="flex:1"></span><button class="btn p lg" onclick="pfGo30()">設定新密碼</button>`);
+  $('#modal .mhead .btn')?.remove(); setTimeout(() => $('#pf30a')?.focus(), 50);
+}
+function pfGo30() {
+  const u = me(), a = $('#pf30a').value, b = $('#pf30b').value, e = t => { $('#pf30e').textContent = t; };
+  if (!pwOk30(a)) return e('密碼至少 8 碼，需同時有大寫英文、小寫英文、數字、符號'); if (a !== b) return e('兩次輸入的密碼不同'); if (a === u.pw) return e('新密碼不能跟臨時密碼一樣');
+  u.pw = a; u.pwAt = Date.now(); u.mustChg30 = false; log('變更密碼', u.account, '首次登入變更'); save(); closeModal(); toast('密碼已設定完成', 'ok');
+  try { if (typeof pop26 === 'function') pop26(u); } catch (er) {}
+}
+// 角色停用的帳號不能登入；臨時密碼登入後要求變更
+const _lok30 = loginOK14;
+loginOK14 = function (u) {
+  const c = rc30(u);
+  if (c && c.on === false) { const e = $('#modal #lgE'); if (e) e.textContent = '此帳號的角色已停用，請洽系統管理者'; else toast('此帳號的角色已停用，請洽系統管理者'); loginLog14('登入失敗（角色停用）', u); save(); return; }
+  const r = _lok30(u); if (u.mustChg30) setTimeout(() => pwForce30(u), 1000); return r;
+};
+const _vpf30 = VIEWS.profile;
+VIEWS.profile = function () { const u = me(), h = _vpf30.apply(this, arguments); return u.r30 ? h.replace(`<input value="${esc(u.r2)}" disabled>`, `<input value="${esc(u.r30)}" disabled>`) : h; };
+
+// ---------- 3. 預報/進港/出港/移泊：申請、代申請、審核、回報合在一起 ----------
+const PE30 = () => VIEW === 'apply' ? 'ap' : VIEW === 'map' ? (opsTab21() === 'list' ? 'rv' : 'ops') : '';
+const RVN30 = { '全部待審': '全部待審', '預報': '預報申請審核', '進港審核': '進港申請審核', '移泊申請': '移泊申請審核', '出港審核': '出港申請審核', '改出港時間': '改出港時間審核', '移民署出港檢查': '移民署出港檢查' };
+const PLAN30 = [['進港預報計畫', '進港預報', '進港預報申請', '客船、貨船進港前先預報'], ['進港航行計畫', '進港', '進港申請', '進港、出港時間一次申請'], ['移泊航行計畫', '移泊', '移泊申請', '靠泊中的船換船席'], ['出港航行計畫', '出港', '出港申請（改出港時間）', '已核准的單改出港時間']];
+function pe30Go(t) {
+  pe30Close(); document.querySelector('nav')?.classList.remove('open');
+  if (!t) t = stf30() && can14('map') ? (rv30() ? 'rv' : 'ops') : can14('apply') ? 'ap' : 'rv';
+  if (t === 'ap') { if (VIEW !== 'apply') go('apply'); else render(); return; }
+  OPS21.tab = t === 'rv' ? 'list' : 'ops'; OPS21.keep = true; PICK = null;
+  if (VIEW === 'map') { OPS21.keep = false; render(); } else go('map');
+}
+function pe30Ap(a) {
+  pe30Close(); if (VIEW !== 'apply') go('apply');
+  setTimeout(() => {
+    if (ro30()) return;
+    if (wzPorts20().length >= 2) { WZP20 = { kind: a, on: false }; WZ = { step: 0, kind: a, shipId: '', d: {}, q: '', err: '' }; wzPortGo20(CP15()); }
+    else wiz12(a);
+  }, 60);
+}
+function pe30Tabs() {
+  if (!can14('map')) return '';
+  const staff = stf30(), n = pendDocs21().length, cur = PE30();
+  const T = [can14('apply') && ['ap', staff ? '港灣代申請作業' : '港灣申請查詢', staff ? '代業者申請、查詢全部申請單' : '查詢申請單'],
+    ['rv', '港灣審核作業', rv30() ? '核准或退回業者的申請' : '查看待審核的申請', n], ['ops', '港灣回報作業', '船席指派、登錄實際進出港']].filter(Boolean);
+  return T.length < 2 ? '' : `<div class="pe30t">${T.map(([k, t, s, c]) => `<a class="${cur === k ? 'on' : ''}" onclick="pe30Go('${k}')"><b>${t}${c ? `<em>${c}</em>` : ''}</b><small>${s}</small></a>`).join('')}</div>`;
+}
+function pe30Cards() {
+  const staff = stf30(), ships = visibleShips();
+  return `<div class="pe30c"><div class="hd">${staff ? '代申請：點一下直接開始（幫業者填單，送出就核准）' : '要申請什麼？點一下直接開始'}</div><div class="cs">${PLAN30.map(([g, k, t, s]) => {
+    const n = ships.filter(x => okShip29(k, x.id)).length, nm = staff ? t.replace('申請', '代申請') : t;
+    return `<a class="cd ${n ? '' : 'off'}" ${n ? `onclick="pe30Ap('${k}')"` : ''}><small>${g}</small><b>${nm}</b><span>${n ? s : (NOSHIP29[k] || '目前沒有可以辦的船')}</span></a>`; }).join('')}</div></div>`;
+}
+function pe30Deco() {
+  if (!['apply', 'map'].includes(VIEW) || !me().r2) return;
+  const V = $('#view'), t = V && V.querySelector('.title'); if (!t || t.dataset.pe30) return; t.dataset.pe30 = '1';
+  const staff = stf30(), h2 = t.querySelector('h2');
+  if (h2) {
+    const old = h2.textContent.trim();
+    if (!['進出港申請', '進出港灣作業中心', '審核中心'].includes(old)) {
+      const nx = h2.nextElementSibling, sub = nx && nx.tagName === 'SPAN' && (nx.classList.contains('sub') || nx.classList.contains('muted')) ? nx : null;
+      if (sub) sub.textContent = old + '｜' + sub.textContent; else h2.insertAdjacentHTML('afterend', `<span class="sub">${esc(old)}</span>`);
+    }
+    h2.textContent = '預報/進港/出港/移泊';
+    h2.insertAdjacentHTML('afterend', `<span class="who30 ${staff ? 's' : 'o'}">${staff ? (rv30() ? '港務處審核人員' : '港務處人員') : ro30() ? '唯讀查詢' : '業者申請'}</span>`);
+  }
+  t.querySelector('.ops21')?.remove(); t.querySelector('.mp22t')?.remove();
+  t.querySelectorAll('button').forEach(b => { if (/新增申請/.test(b.textContent)) b.remove(); });
+  let html = pe30Tabs();
+  if (VIEW === 'apply' && !ro30() && can14('apply')) html += pe30Cards();
+  t.insertAdjacentHTML('afterend', html);
+  if (VIEW === 'apply') { const st = V.querySelector('.stt15'); if (st) st.insertAdjacentHTML('beforebegin', `<h3 class="ls30">${staff ? '申請單查詢（全部業者）' : '我的申請單'}</h3>`); }
+  if (VIEW === 'map' && opsTab21() === 'list') {
+    const box = V.querySelector('.stt15'); if (!box) return; const as = [...box.querySelectorAll(':scope > a')];
+    const key = a => { const n = a.childNodes[0]; return n && n.nodeType === 3 ? n.nodeValue.trim() : ''; };
+    const ord = ['全部待審', '預報', '進港審核', '移泊申請', '出港審核', '改出港時間', '移民署出港檢查'];
+    as.sort((x, y) => ord.indexOf(key(x)) - ord.indexOf(key(y))).forEach(a => { const k = key(a); if (RVN30[k]) a.childNodes[0].nodeValue = RVN30[k]; box.appendChild(a); });
+  }
+}
+const _rd30 = render;
+render = function () {
+  const r = _rd30.apply(this, arguments);
+  try { pe30Deco(); } catch (e) { console.error(e); }
+  try { const u = me(); if (u.r2 && u.mustChg30) setTimeout(() => { if (me().id === u.id && u.mustChg30 && !$('#modal').classList.contains('on')) pwForce30(u); }, 500); } catch (e) {}
+  return r;
+};
+// 滑過面板：一次展開全部（不用一層一層移），離開稍等才關，不會一滑就不見
+let PP30 = { t: 0, o: 0 };
+const noHover30 = () => innerWidth <= 900 || matchMedia('(hover: none)').matches;
+function pe30In(el) { if (noHover30()) return; clearTimeout(PP30.t); clearTimeout(PP30.o); const p = $('#pe30p'); if (p && p.classList.contains('on')) return; PP30.o = setTimeout(() => pe30Open(el), 120); }
+function pe30Out() { clearTimeout(PP30.o); clearTimeout(PP30.t); PP30.t = setTimeout(pe30Close, 450); }
+function pe30Close() { clearTimeout(PP30.o); clearTimeout(PP30.t); $('#pe30p')?.classList.remove('on'); }
+function pe30Open(el) {
+  if (!el.isConnected) return; const L = flyItems29(); if (!L.length) return;
+  let p = $('#pe30p'); if (!p) { document.body.insertAdjacentHTML('beforeend', '<div id="pe30p" onmouseenter="clearTimeout(PP30.t)" onmouseleave="pe30Out()"></div>'); p = $('#pe30p'); }
+  p.className = 'on ' + (L.some(([, its]) => its.length > 1) ? 'w3' : 'w2');
+  p.innerHTML = `<div class="hd">預報/進港/出港/移泊<span>${stf30() ? '港務處：代申請、審核' : '業者：申請'}｜點一下直接開始</span></div>
+    <div class="gr">${L.map(([g, its]) => `<div class="sec"><b>${esc(g)}</b>${its.map(([t, k, a]) => `<a onclick="pe30Fly('${k}','${a}')"><i class="k-${k}">${k === 'rv' ? '審核' : k === 'proxy' ? '代申請' : '申請'}</i>${esc(t)}</a>`).join('')}</div>`).join('')}</div>
+    <div class="ft"><a onclick="pe30Go()">打開完整畫面 ›</a></div>`;
+  const r = el.getBoundingClientRect(); p.style.left = (r.right - 8) + 'px'; p.style.top = Math.max(64, Math.min(r.top - 12, innerHeight - p.offsetHeight - 12)) + 'px';
+}
+function pe30Fly(k, a) {
+  pe30Close(); document.querySelector('nav')?.classList.remove('open');
+  if (k === 'rv') { RV15.k = a; OPS21.tab = 'list'; OPS21.keep = true; PICK = null; if (VIEW === 'map') { OPS21.keep = false; render(); } else go('map'); return; }
+  pe30Ap(a);
+}
+flyItems29 = function () {
+  const staff = stf30(), ap = can14('apply') && !ro30(), rv = rv30() && can14('map');
+  return FLY29.map(([g, its]) => [g, its.filter(([, t]) => t === 'ap' ? ap && !staff : t === 'proxy' ? ap && staff : rv)]).filter(([, its]) => its.length);
+};
+fly29Html = function () { return ''; };
+// 選單名稱（依舊系統）
+function lbl30() {
+  const set = (k, t) => NAV14.forEach(([, its]) => its.forEach(i => { if (i[0] === k) i[1] = t; }));
+  set('users', '登入帳號建立管理'); set('roles', '權限劃分');
+  if (me().r2) { set('apply', stf30() ? '港灣代申請作業' : '港灣申請作業'); set('map', rv30() ? '港灣審核作業' : '港灣回報作業'); }
+}
+const _rn30 = renderNav;
+renderNav = function () {
+  try { if (typeof S !== 'undefined' && S && S.users) { mig30(); lbl30(); } } catch (e) {}
+  _rn30();
+  const u = me(); if (!u.r2) return;
+  try { const s = $('#hd14 .who14 small'); if (s) s.textContent = rk30(u); } catch (e) {}
+  const nav = $('#nav'); if (!nav) return;
+  const staff = stf30(), ap = can14('apply'), mp = can14('map'), cur = PE30();
+  // 港灣作業：「預報/進港/出港/移泊」一個入口（原本的進出港申請、進出港灣作業中心合併進來）
+  const as = [...nav.querySelectorAll('.n14i a')].filter(a => /go\('(apply|map)'\)/.test(a.getAttribute('onclick') || ''));
+  if (as[0] && (ap || mp)) {
+    const n = mp && staff ? badge14('map') : badge14('apply');
+    as[0].insertAdjacentHTML('beforebegin', `<a class="pe30n ${cur ? 'on' : ''}" onclick="pe30Go()" onmouseenter="pe30In(this)" onmouseleave="pe30Out()">預報/進港/出港/移泊${n ? `<span class="cnt">${n}</span>` : ''}<span class="ar29">›</span></a>`);
+  }
+  as.forEach(a => a.remove());
+  // 快速選單（同舊系統）：業者「港灣申請作業」；港務處「港灣代申請／審核／回報作業」
+  const qg = [...nav.querySelectorAll('.n14g')].find(x => x.textContent.trim().startsWith('快速選單')), qb = qg && qg.nextElementSibling;
+  if (qb && qb.classList.contains('n14i')) {
+    const Q = staff ? [ap && !ro30() && ['ap', '港灣代申請作業'], mp && rv30() && ['rv', '港灣審核作業', badge14('map')], mp && ['ops', '港灣回報作業']] : [ap && ['ap', ro30() ? '港灣申請查詢' : '港灣申請作業', badge14('apply')]];
+    const h = Q.filter(Boolean).map(([k, t, c]) => `<a class="qk30 ${cur === k ? 'on' : ''}" onclick="pe30Go('${k}')">${t}${c ? `<span class="cnt">${c}</span>` : ''}</a>`).join('');
+    const first = qb.querySelector(':scope > a'); if (first) first.insertAdjacentHTML('afterend', h); else qb.insertAdjacentHTML('afterbegin', h);
+  }
+};
+const _go30 = go;
+go = function (v, sub) { pe30Close(); return _go30(v, sub); };
+
+// 啟動後：資料升級
+const _sa30 = startApp;
+startApp = function () { _sa30(); try { mig30(); if (me().r2) renderNav(); } catch (e) { console.error(e); } };
+
+const _ab30 = showAbout;
+showAbout = function () { _ab30(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V30</b>：權限劃分（角色可新增、停用／啟用，勾選每個角色看得到的功能，依權限層級決定可做什麼與資料範圍）；登入帳號建立管理（查詢、新增、編輯、停用／啟用，不刪帳號；管理員可重設密碼，本人登入後須改密碼）；「預報/進港/出港/移泊」合併進出港申請與作業中心，依身分分成港灣申請作業（業者）與港灣代申請／審核／回報作業（港務處）；選單滑過改成一次展開的面板，不會一滑就不見。</div>`); };
+
 // ---------- 啟動（移到所有版本程式載入之後） ----------
 try { startApp(); } catch (e) { console.error(e); }
 try { if (me().r2 && sessionStorage.getItem('kmpop26') !== me().id) setTimeout(() => { if (!$('#modal').classList.contains('on')) pop26(me()); }, 700); } catch (e) {}
@@ -9342,6 +9767,125 @@ input.pi26{margin-top:6px}
   .f2i:hover>.f329{display:none}.f2i.open>.f329{display:block}
   .f329 a{white-space:normal}
 }
+</style>
+<style>
+/* V30 權限劃分 */
+.rp30{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+.hd30{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.hd30>b{font-size:18px;color:#14243a;border-left:4px solid #2f6fd6;padding-left:10px}
+.hd30 .sp,.top30 .sp,.sec30 h3 .sp{flex:1}
+.q30{display:flex;margin-bottom:10px}.q30 input{flex:1;min-width:0;height:42px;border-radius:8px 0 0 8px}.q30 .btn{border-radius:0 8px 8px 0;margin:0}
+.rls30{display:flex;flex-direction:column;max-height:calc(100vh - 270px);overflow:auto;border:1px solid #dde3ec;border-radius:10px}
+.rls30 a{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #e6ebf2;cursor:pointer;color:#14243a;text-decoration:none}
+.rls30 a:last-child{border-bottom:0}
+.rls30 a:hover{background:#eef4fb}
+.rls30 a.on{background:#1d4f91;color:#fff}
+.rls30 .nm{flex:1;display:flex;flex-direction:column;min-width:0}
+.rls30 .nm b{font-size:16px}
+.rls30 .nm small{font-size:13px;color:#4a5563}
+.rls30 a.on .nm small{color:#e6eefc}
+.rls30 em,.top30 em{font-style:normal;font-size:13px;font-weight:700;padding:2px 10px;border-radius:10px;color:#fff;background:#257d49;white-space:nowrap}
+.rls30 em.n,.top30 em.n{background:#5f6b7a}
+.rls30 a.on em.y{background:#fff;color:#1d6b3d}
+.rls30 a.on em.n{background:#fff;color:#3d4a5c}
+.top30{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.top30 label{font-weight:700;font-size:16px}
+.top30 input{width:240px;height:42px;font-size:17px;font-weight:700}.bt30{display:flex;gap:8px;margin-left:auto}
+.btn.o30{border-color:#b45309;color:#8a4b00;background:#fff}
+.btn.o30:hover{background:#fff7ed}
+.rof30{background:#fef2f2;border:1px solid #dc2626;color:#991b1b;border-radius:8px;padding:8px 12px;margin-top:10px;font-weight:700}
+.sec30{margin-top:16px}
+.sec30 h3{display:flex;align-items:center;gap:14px;font-size:17px;margin:0 0 10px;border-left:4px solid #2f6fd6;padding-left:10px}
+.lv30{display:flex;gap:16px;align-items:flex-start;background:#f5f8fc;border:1px solid #dde3ec;border-radius:10px;padding:12px 14px;flex-wrap:wrap}
+.lv30 select{min-width:200px;height:44px;font-size:16px}
+.lv30>div{flex:1;min-width:240px;line-height:1.8;font-size:15px}
+.lk30{font-size:14px;font-weight:400;color:#1d4f91;cursor:pointer;text-decoration:underline}
+.tr30{display:flex;flex-direction:column;gap:8px}
+.tg30{border:1px solid #c5d3e6;border-radius:10px;background:#eef3fb}
+.th30{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.ar30{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:24px;color:#14325c;cursor:pointer;transition:transform .15s;text-decoration:none;line-height:1}
+.tg30.open .ar30{transform:rotate(90deg)}
+.tl30{display:inline-flex;align-items:center;gap:10px;cursor:pointer;color:#14325c;text-decoration:none;padding:4px 0}
+.tl30 b{font-size:16px}
+.tn30{margin-left:auto;font-size:14px;color:#3d4a5c;cursor:pointer}
+.tg30.none{background:#f4f5f7;border-color:#dde1e6}.tg30.none .tl30{color:#5f6b7a;cursor:default}
+.ti30{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 12px 12px 48px}
+.it30{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #c9d3df;border-radius:8px;padding:10px 12px;cursor:pointer;color:#14243a;text-decoration:none;font-size:15px}
+.it30.on{border-color:#2f6fd6;background:#f2f7ff;font-weight:700}
+.it30.dis{background:#f4f5f7;color:#5f6b7a;cursor:not-allowed}
+.it30 small{font-weight:400;color:#5f6b7a;margin-left:4px}
+.cb30{flex:none;width:20px;height:20px;border:2px solid #7f8a98;border-radius:4px;background:#fff;position:relative;display:inline-block;box-sizing:border-box}
+.cb30.on,.cb30.part{background:#1d4f91;border-color:#1d4f91}
+.cb30.on::after{content:'';position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.cb30.part::after{content:'';position:absolute;left:3px;right:3px;top:7px;height:3px;background:#fff}
+.cb30.dis{background:#e5e7eb;border-color:#9ca3af}
+.meta30{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid #dde3ec}
+.meta30 label{display:block;font-size:13px;color:#4a5563;margin-bottom:2px}
+.meta30 span{display:block;background:#f1f4f8;border-radius:6px;padding:8px 10px;min-height:20px;font-size:15px}
+/* 登入帳號建立管理 */
+.h30{font-size:17px;margin:0 0 12px;border-left:4px solid #2f6fd6;padding-left:10px}
+.qg30{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;align-items:end}
+.qg30 label{display:block;font-size:14px;color:#3d4a5c;margin-bottom:4px}
+.qg30 input,.qg30 select{width:100%;height:42px;box-sizing:border-box}
+.qb30{display:flex;gap:8px}.qb30 .btn{min-width:84px}
+.st30{display:inline-block;font-size:14px;font-weight:700;padding:2px 10px;border-radius:10px}
+.st30.y{background:#e6f4ea;color:#1d6b3d}.st30.n{background:#eceef1;color:#3d4a5c}.st30.w{background:#fff4e5;color:#8a4b00}
+tr.off30 td{color:#5f6b7a}
+.us30 td{vertical-align:middle}
+.op30{white-space:nowrap}.op30 .btn{margin-right:4px}
+.me30{color:#1d4f91;margin-left:4px}
+.fm30 .f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.fm30 .f label{font-weight:700;font-size:15px}.fm30 .f label i{color:#c62828;font-style:normal}
+.fm30 .f small{color:#5f6b7a}
+.fm30 input:not([type=checkbox]):not([type=radio]),.fm30 select{height:42px;font-size:16px}
+.fm30.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.fm30 .full{grid-column:1/-1}
+.fm30 .chk{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;min-height:42px}.fm30 .chk label{font-weight:400;display:inline-flex;align-items:center;gap:6px}
+.sh30{max-height:140px;overflow:auto;border:1px solid #dde3ec;border-radius:8px;padding:8px}
+.lvd30{background:#f5f8fc;border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.7;margin-top:4px}
+.note30{background:#eef4fb;border:1px solid #c9d7ea;border-radius:8px;padding:8px 12px;font-size:14px;color:#1c2b3a;margin:4px 0 10px}
+.rd30{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:10px;cursor:pointer}
+.pws30{font-size:16px;line-height:1.7}
+.pw30v{font-family:Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:3px;background:#f5f8fc;border:2px dashed #1d4f91;border-radius:10px;padding:12px 16px;margin:10px 0;text-align:center;user-select:all}
+/* 預報/進港/出港/移泊 */
+.who30{font-size:14px;font-weight:700;padding:3px 12px;border-radius:14px;white-space:nowrap}
+.who30.s{background:#14325c;color:#fff}.who30.o{background:#e6f4ea;color:#1d6b3d;border:1px solid #257d49}
+.pe30t{display:flex;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.pe30t a{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px;padding:12px 16px;border:2px solid #9fb3c8;border-radius:12px;background:#fff;cursor:pointer;color:#14243a;text-decoration:none}
+.pe30t a b{font-size:18px;display:flex;align-items:center;gap:8px}
+.pe30t a b em{font-style:normal;background:#e1292f;color:#fff;border-radius:10px;font-size:13px;padding:0 8px}
+.pe30t a small{font-size:14px;color:#4a5563}
+.pe30t a:hover{border-color:#1d4f91}
+.pe30t a.on{background:#14325c;border-color:#14325c;color:#fff}.pe30t a.on small{color:#dbe6f5}
+.pe30c{background:#fff;border:1px solid #dde3ec;border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.pe30c .hd{font-weight:700;font-size:16px;margin-bottom:10px;color:#14243a}
+.pe30c .cs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pe30c .cd{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:2px solid #9fb3c8;border-radius:10px;cursor:pointer;color:#14243a;text-decoration:none;background:#f7faff}
+.pe30c .cd small{font-size:13px;color:#4a5563}
+.pe30c .cd b{font-size:18px;color:#0b3a6e}
+.pe30c .cd span{font-size:14px;color:#3d4a5c}
+.pe30c .cd:hover{border-color:#1d4f91;background:#e8f0fa}
+.pe30c .cd.off{cursor:not-allowed;background:#f4f5f7;border-color:#d4d9e0}.pe30c .cd.off b{color:#5f6b7a}
+.ls30{font-size:17px;margin:4px 0 10px;border-left:4px solid #2f6fd6;padding-left:10px}
+/* 選單：一次展開的面板 */
+#nav a.pe30n{display:flex;align-items:center;font-weight:700;color:#0b3a6e;white-space:nowrap;letter-spacing:0}
+#nav a.pe30n{padding-right:6px}#nav a.pe30n .ar29{margin-left:auto;padding-left:4px;font-size:18px;line-height:1}#nav a.pe30n .cnt{margin-left:6px}
+#pe30p{display:none;position:fixed;z-index:3000;background:#fff;border:1px solid #9fb3c8;border-radius:12px;box-shadow:0 10px 30px rgba(10,30,60,.25);padding:10px 12px 8px}
+#pe30p.on{display:block}
+#pe30p .hd{font-weight:700;font-size:17px;color:#14243a;padding:2px 4px 8px;border-bottom:1px solid #e3e8ef;margin-bottom:8px;display:flex;align-items:baseline;gap:10px}
+#pe30p .hd span{font-size:13px;color:#4a5563;font-weight:400}
+#pe30p .gr{display:grid;gap:8px 14px}
+#pe30p.w3 .gr{grid-template-columns:repeat(3,220px)}
+#pe30p.w2 .gr{grid-template-columns:repeat(2,240px)}
+#pe30p .sec b{display:block;font-size:15px;color:#14325c;padding:6px 8px;background:#eef3fb;border-radius:6px;margin-bottom:4px}
+#pe30p .sec a{display:flex;align-items:center;gap:8px;padding:10px 8px;border-radius:8px;color:#14243a;font-size:15px;cursor:pointer;text-decoration:none}
+#pe30p .sec a:hover{background:#1d4f91;color:#fff}
+#pe30p .sec i{font-style:normal;font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px;flex:none}
+#pe30p .k-ap,#pe30p .k-proxy{background:#dbeafe;color:#1e3a8a}#pe30p .k-rv{background:#dcfce7;color:#14532d}
+#pe30p .ft{text-align:right;padding-top:6px;border-top:1px solid #e3e8ef;margin-top:8px}
+#pe30p .ft a{color:#1d4f91;cursor:pointer;font-size:14px;text-decoration:underline}
+@media(max-width:1100px){.rp30{grid-template-columns:1fr}.rls30{max-height:260px}.pe30c .cs{grid-template-columns:1fr 1fr}.qg30{grid-template-columns:1fr 1fr}.meta30{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.ti30{grid-template-columns:1fr;padding-left:12px}.fm30.g2{grid-template-columns:1fr}.qg30{grid-template-columns:1fr}.pe30c .cs{grid-template-columns:1fr}.top30 input{width:100%}}
 </style>
 </body>
 </html>
