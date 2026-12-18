@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V24</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V27</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -825,7 +825,7 @@ VIEWS.flight = () => {
   <div class="tbl"><table><tr><th>時間</th><th>船舶</th><th>航線</th><th>方向</th><th>登船口</th><th>狀態</th><th class="num">人數／容量</th><th class="num">載客率</th><th></th></tr>
   ${fl.map(f => `<tr><td><b>${fmtT(f.time)}</b></td><td>${esc(ship(f.shipId).name)}</td><td>${esc(f.from)} → ${esc(f.to)}</td><td>${f.dir}</td>
   <td>${ro || f.dir === '入境' ? esc(f.dir === '入境' ? '—' : f.gate) : `<select class="btn s" onchange="setGate('${f.id}',this.value)">${gates.map(g => `<option ${g === f.gate ? 'selected' : ''}>${g}</option>`).join('')}</select>`}</td>
-  <td>${tag(f.status)}${f.reason ? `<div class="small muted">${esc(f.reason)}</div>` : ''}</td><td class="num">${f.pax} / ${f.cap}</td><td class="num">${f.cap ? Math.round(f.pax / f.cap * 100) : 0}%</td>
+  <td>${tag(f.status)}${f.reason ? `<div class="small muted">${esc(f.reason)}</div>` : ''}</td><td class="num">${f.pax} / ${f.cap}</td><td class="num">${pct25(f.pax || 0, f.cap)}%</td>
   <td style="white-space:nowrap">${ro ? '' : `<button class="btn s" onclick="editFlight('${f.id}')">編輯</button><button class="btn r s" onclick="delFlight('${f.id}')">刪除</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">當日無航班</td></tr>'}</table></div>`;
 };
 function setGate(id, g) { const f = S.flights.find(x => x.id === id); f.gate = g; log('登船口設定', `${fmtS(f.time)} ${ship(f.shipId).name}`, g); save(); toast(`登船口已改為 ${g}，已同步至售票系統與 LED 看板（模擬）`, 'ok'); }
@@ -899,9 +899,9 @@ VIEWS.stats = () => {
   <select onchange="ST.route=this.value;render()"><option value="">全部航線</option>${['五通','石井'].map(o => `<option ${ST.route === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
   <select onchange="ST.dir=this.value;render()"><option value="">出境＋入境</option>${['出境','入境'].map(o => `<option ${ST.dir === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
   <span>統計依</span><select onchange="ST.by=this.value;render()">${['日期','星期','開航時段','船舶','航線'].map(o => `<option ${ST.by === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
-  <div class="kpis"><div class="kpi"><div class="n">${tot.toLocaleString()}</div><div class="l">旅客人數</div></div><div class="kpi"><div class="n">${fl.length}</div><div class="l">航班數</div></div><div class="kpi"><div class="n">${cap ? Math.round(tot / cap * 100) : 0}%</div><div class="l">平均載客率</div></div><div class="kpi"><div class="n">${fl.length ? Math.round(tot / fl.length) : 0}</div><div class="l">平均每班人數</div></div></div>
+  <div class="kpis"><div class="kpi"><div class="n">${tot.toLocaleString()}</div><div class="l">旅客人數</div></div><div class="kpi"><div class="n">${fl.length}</div><div class="l">航班數</div></div><div class="kpi"><div class="n">${pct25(tot, cap)}%</div><div class="l">平均載客率</div></div><div class="kpi"><div class="n">${fl.length ? Math.round(tot / fl.length) : 0}</div><div class="l">平均每班人數</div></div></div>
   <div class="card chart"><h3>依「${ST.by}」統計　<span class="small"><span style="color:#2f6fd6">■</span> 出境　<span style="color:#40a46f">■</span> 入境</span></h3><div style="overflow:auto">${keys.length ? chart : '<div class="empty">查無資料</div>'}</div></div>
-  <div class="card"><div class="tbl"><table id="stTbl"><tr><th>${ST.by}</th><th class="num">航班數</th><th class="num">出境</th><th class="num">入境</th><th class="num">合計</th><th class="num">載客率</th></tr>${keys.map(k => `<tr><td>${esc(k)}</td><td class="num">${g[k].n}</td><td class="num">${g[k].out.toLocaleString()}</td><td class="num">${g[k].inn.toLocaleString()}</td><td class="num">${(g[k].out + g[k].inn).toLocaleString()}</td><td class="num">${Math.round((g[k].out + g[k].inn) / g[k].cap * 100)}%</td></tr>`).join('')}</table></div></div>`;
+  <div class="card"><div class="tbl"><table id="stTbl"><tr><th>${ST.by}</th><th class="num">航班數</th><th class="num">出境</th><th class="num">入境</th><th class="num">合計</th><th class="num">載客率</th></tr>${keys.map(k => `<tr><td>${esc(k)}</td><td class="num">${g[k].n}</td><td class="num">${g[k].out.toLocaleString()}</td><td class="num">${g[k].inn.toLocaleString()}</td><td class="num">${(g[k].out + g[k].inn).toLocaleString()}</td><td class="num">${pct25(g[k].out + g[k].inn, g[k].cap)}%</td></tr>`).join('')}</table></div></div>`;
 };
 function exportStats() { const t = $('#stTbl'); downloadCSV('旅客統計.csv', [...t.rows].map(r => [...r.cells].map(c => c.innerText))); }
 
@@ -1413,7 +1413,7 @@ approve = function (ids, st, reason = '') {
   list.forEach(a => {
     a.status = st; if (reason) a.reason = reason; a.reviewer = me().name; a.reviewed = Date.now();
     if (st === '通過') applyEffects(a);
-    if (a.kind === '進港' && mode(ship(a.shipId)) === 'small') appsOf(a.voyageId, '出港').forEach(x => { if (x.status === '待審') { x.status = st; if (st === '通過') applyEffects(x); } });
+    if (st === '註銷' && a.kind === '進港' && mode(ship(a.shipId)) === 'small') appsOf(a.voyageId, '出港').forEach(x => { if (x.status === '待審') { x.status = st; } });
     syncVoyage(voy(a.voyageId)); AP.sel.delete(a.id);
     log(st === '通過' ? '核可申請' : st === '退回' ? '退回申請' : '註銷申請', `${a.kind} ${a.no} ${ship(a.shipId).name}`, reason);
   });
@@ -4053,7 +4053,7 @@ VIEWS.dash = () => {
   if (isOp()) {
     const my = visibleShips();
     const dd = docs15();
-    T(dd.filter(v => docSt15(v).k === '待審').length, '審核中的單', 'apply');
+    T(dd.filter(v => isPend25(v)).length, '審核中的單', 'apply');
     T(dd.filter(v => docSt15(v).k === '退回' && dT15(v) > now - 7 * 864e5).length, '被退回待修改', 'apply', true);
     if (can14('billing')) T(billsVisible().filter(b => b.status !== '已繳').length, '未繳帳單', 'billing', true);
     if (can14('service')) T((S.services || []).filter(x => ids.has(x.shipId) && x.status === '待審').length, '港勤服務審核中', 'service');
@@ -4985,7 +4985,7 @@ let AC15 = null;
 const apV15 = vid => { if (!AC15) { AC15 = {}; S.apps.forEach(a => (AC15[a.voyageId] = AC15[a.voyageId] || []).push(a)); } return AC15[vid] || []; };
 const mainA15 = vid => apV15(vid).find(a => a.kind === '進港');
 const outA15 = vid => apV15(vid).find(a => a.kind === '出港');
-const pend15 = vid => apV15(vid).filter(a => a.status === '待審');
+const pend15 = vid => apV15(vid).filter(a => a.status === '待審' && !outWait25(a));
 const canRv15 = () => isStaff() && canEdit() && myR2() !== '港務台值班';
 const dT15 = v => v.actualIn || v.inTime;
 function docSt15(v) {
@@ -5040,7 +5040,7 @@ saveApp = function (kind, o) {
 const _apv15 = approve;
 approve = function (ids, st, reason = '') {
   AC15 = null; const set = new Set(ids);
-  ids.forEach(id => { const a = S.apps.find(x => x.id === id); if (a && a.kind === '進港') appsOf(a.voyageId, '出港').forEach(o => { if (o.status === '待審' && !o.chg) set.add(o.id); }); });
+  if (st === '註銷') ids.forEach(id => { const a = S.apps.find(x => x.id === id); if (a && a.kind === '進港') appsOf(a.voyageId, '出港').forEach(o => { if (o.status === '待審' && !o.chg) set.add(o.id); }); });
   let list = [...set];
   if (st !== '通過') list = list.filter(id => { const a = S.apps.find(x => x.id === id); if (!(a && a.kind === '出港' && a.chg && a.status === '待審')) return true;
     if (myR2() === '港務台值班') return false;
@@ -5100,13 +5100,14 @@ function coApply15(vid, nt, np, rs, aff = []) {
   if (!o) { o = mkApp('出港', v, '通過', 1); S.apps.push(o); AC15 = null; }
   if (isStaff()) {
     const old = v.outTime;
-    v.outTime = nt; v.nextPort = np; o.f.outTime = nt; o.f.nextPort = np; if (m) { m.f.outTime = nt; m.f.nextPort = np; } delete o.chg; if (o.status === '待審') o.status = '通過';
+    v.outTime = nt; v.nextPort = np; o.f.outTime = nt; o.f.nextPort = np; if (m) { m.f.outTime = nt; m.f.nextPort = np; } const hc25 = !!o.chg; delete o.chg; if (o.status === '待審' && hc25) o.status = '通過';
     v.remark = `${rs}：出港由 ${fmtS(old)} 改為 ${fmtS(nt)}`;
     aff.forEach(i => { const x = voy(i); x.status = '停航取消'; x.remark = `${rs}（併入 ${v.code}）`; appsOf(i).forEach(a => { if (['待審', '通過'].includes(a.status)) a.status = '註銷'; }); });
     log('改出港時間', `${ship(v.shipId).name} ${v.code}`, `${fmt(old)} → ${fmt(nt)}（${rs}）${aff.length ? `，${aff.length} 張後續單停航取消` : ''}`);
     notify14('Email', opUserOf(ship(v.shipId).company), '出港時間變更', `${ship(v.shipId).name} 出港改為 ${fmtS(nt)}`);
     save(); closeModal(); render(); toast(`已改為 ${fmtS(nt)} 出港，費用已重算`, 'ok');
   } else {
+    if (o.status === '待審' && !o.chg) { const old = v.outTime; v.outTime = nt; v.nextPort = np; o.f.outTime = nt; o.f.nextPort = np; if (m) { m.f.outTime = nt; m.f.nextPort = np; } log('改出港時間', `${ship(v.shipId).name} ${v.code}`, `${fmt(old)} → ${fmt(nt)}（${rs}，出港尚未審核）`); save(); closeModal(); render(); toast('出港尚未審核，已直接更新出港時間', 'ok'); return true; }
     o.chg = { from: v.outTime, to: nt, reason: rs }; o.f.outTime = nt; o.f.nextPort = np; o.status = '待審'; o.reason = ''; o.applicant = me().name; o.created = Date.now();
     log('申請改出港時間', `${ship(v.shipId).name} ${v.code}`, `${fmtS(v.outTime)} → ${fmtS(nt)}（${rs}）`);
     S.users.filter(u => ['港航承辦'].includes(u.r2)).forEach(u => notify14('系統內', u, '改出港時間待審', `${ship(v.shipId).name} ${v.code}`));
@@ -5128,16 +5129,16 @@ function doc15(vid) {
   const s = ship(v.shipId), m = mainA15(vid), o = outA15(vid), f = m ? m.f : (apV15(vid)[0]?.f || {});
   const st = docSt15(v), rv = canRv15(), staff = isStaff() && canEdit(), op = !isStaff() && canEdit(), ps = pend15(vid);
   const inT = v.actualIn || f.inTime || v.inTime, outT = v.actualOut || v.outTime, hrs = Math.round(Math.max(0, outT - inT) / 36e5 * 10) / 10;
-  const done = [true, m ? m.status === '通過' : v.status === '通過', !!v.berthId, !!v.actualIn, !!v.actualOut], cur = done.findIndex(x => !x);
-  const steps = ['送出申請', '港務處核准', '排定船席', '進港靠泊', '出港'].map((t, i) => `<span class="${done[i] ? 'done' : i === cur ? 'cur' : ''}"><i>${done[i] ? '✔' : i + 1}</i>${t}</span>`).join('');
+  const done = [true, m ? m.status === '通過' : v.status === '通過', !!v.berthId, !!v.actualIn, !o || o.status === '通過', !!v.actualOut], cur = done.findIndex(x => !x);
+  const steps = ['送出申請', '進港審核', '排定船席', '進港靠泊', '出港審核', '出港'].map((t, i) => `<span class="${done[i] ? 'done' : i === cur ? 'cur' : ''}"><i>${done[i] ? '✔' : i + 1}</i>${t}</span>`).join('');
   const B = [];
-  if (rv && ps.length) B.push(`<button class="btn g lg" onclick="apv15('${vid}')">核准</button>`, `<button class="btn r lg" onclick="rej15('${vid}')">退回</button>`);
+  if (rv && ps.length) B.push(`<button class="btn g lg" onclick="apv15('${vid}')">${apLbl25(v)}</button>`, `<button class="btn r lg" onclick="rej15('${vid}')">退回</button>`);
   if (staff && v.status === '通過' && !v.actualIn && !v.berthId) B.push(`<button class="btn p lg" onclick="closeModal();offerBerth12('${vid}','')">指派船席</button>`);
   if (staff && v.status === '通過' && v.actualIn && !v.actualOut) B.push(`<button class="btn lg" onclick="closeModal();berthPicker('${vid}')">移泊</button>`);
   if ((staff || op) && v.status === '通過' && !v.actualOut && !ps.some(a => a.kind === '出港')) B.push(`<button class="btn lg" onclick="chgOut15('${vid}')">${staff ? '改出港時間' : '申請改出港時間'}</button>`);
   if (op && v.move === '靠泊' && !v.actualOut && !ps.some(a => a.kind === '移泊')) B.push(`<button class="btn lg" onclick="closeModal();wiz15ship('${s.id}','移泊')">申請移泊</button>`);
   if (m && (staff || (op && ['待審', '退回'].includes(m.status))) && !v.actualOut) B.push(`<button class="btn lg" onclick="closeModal();openApp('進港','${m.id}')">${m.status === '退回' && op ? '修改後重送' : '修改內容'}</button>`);
-  if (m && m.status === '通過') B.push(`<button class="btn lg" onclick="printApp14('${m.id}')">列印核准單</button>`);
+  if (m && m.status === '通過') B.push(`<button class="btn lg" onclick="rptIn25('${vid}')">列印進港報告單</button>`); if (o && o.status === '通過') B.push(`<button class="btn lg" onclick="rptOut25('${vid}')">列印出港報告單</button>`);
   const F = [];
   if (staff && o && o.status === '通過' && v.actualIn && !v.actualOut) F.push(`<button class="btn" onclick="toggleCheck('${o.id}');doc15('${vid}')">${o.checked ? '取消移民署檢查' : '移民署檢查完畢'}</button>`);
   if (m && canEdit()) F.push(`<button class="btn" onclick="closeModal();openApp('進港','${m.id}',true)">複製成新申請</button>`);
@@ -5150,9 +5151,9 @@ function doc15(vid) {
     + card('船席', `<div class="big15">${esc(berth(v.berthId)?.name || '未排')}</div><div class="muted">${v.move === '靠泊' ? '靠泊中' : v.actualOut ? '已離開' : v.berthId ? '已排定' : staff ? '尚未指派' : '由港務處安排'}</div>`)
     + card('航程', `<div class="rt15"><span>${esc(f.prevPort || v.prevPort || '—')}</span><i>→</i><b>水頭</b><i>→</i><span>${esc(v.nextPort || f.nextPort || '—')}</span></div><div class="muted">${esc(f.route || '')}</div>`)
     + card('人數', kv('船員', `本國 ${f.crewTW ?? 0}｜外國 ${f.crewFR ?? 0}`) + kv('旅客', `本國 ${f.paxTW ?? 0}｜外國 ${f.paxFR ?? 0}`));
-  const items = apV15(vid).filter(a => a.kind !== '出港' || a.chg || a.status !== (m?.status)).sort((a, b) => a.created - b.created);
+  const items = apV15(vid).slice().sort((a, b) => a.created - b.created);
   const svc = (S.services || []).filter(x => x.voyageId === vid);
-  const itemRows = items.map(a => `<tr><td><b>${a.kind === '出港' ? '改出港時間' : KL15[a.kind]}</b></td><td>#${a.no}</td><td>${a.kind === '移泊' ? `${fmtS(a.f.time)} 移到 ${esc(berth(a.f.berthTo)?.name || '')}` : a.kind === '出港' ? `${a.chg ? fmtS(a.chg.from) + ' → ' : ''}${fmtS(a.f.outTime)}` : `${fmtS(a.f.inTime)} → ${fmtS(a.f.outTime)}`}</td><td>${tag(a.status === '通過' ? '已核准' : a.status)}</td><td class="muted">${esc(a.reviewer || a.applicant || '')}${a.reason ? `｜${esc(a.reason)}` : ''}</td></tr>`).join('')
+  const itemRows = items.map(a => `<tr><td><b>${a.kind === '出港' ? (a.chg ? '改出港時間' : '出港') : a.kind === '進港' ? '進港' : KL15[a.kind]}</b></td><td>#${a.no}</td><td>${a.kind === '移泊' ? `${fmtS(a.f.time)} 移到 ${esc(berth(a.f.berthTo)?.name || '')}` : a.kind === '出港' ? `${a.chg ? fmtS(a.chg.from) + ' → ' : ''}${fmtS(a.f.outTime)}` : `${fmtS(a.f.inTime)} → ${fmtS(a.f.outTime)}`}</td><td>${tag(a.status === '通過' ? '已核准' : a.status === '待審' && outWait25(a) ? '進港後審核' : a.status)}</td><td class="muted">${esc(a.status === '通過' ? '審核：' + rvN25(a) : a.applicant || '')}${a.reason ? `｜${esc(a.reason)}` : ''}</td></tr>`).join('')
     + svc.map(x => `<tr><td><b>港勤：${esc(x.type)}</b></td><td></td><td>${fmtS(x.start)}</td><td>${tag(x.status === '通過' ? '已核准' : x.status)}</td><td class="muted">${x.actual ? '已回報' : ''}</td></tr>`).join('');
   const secs = docSecs17(v, s, m, o);
   const nos = apV15(vid).map(a => String(a.no)); const hist = S.logs.filter(l => nos.some(n => l.target.includes(n)) || l.target.includes(v.code)).slice(0, 30);
@@ -5163,7 +5164,7 @@ function doc15(vid) {
     ${B.length ? `<div class="d15-acts">${B.join('')}</div>` : ''}
     ${m?.status === '退回' ? `<div class="d15-msg bad">退回原因：${esc(m.reason || '未填')}</div>` : ''}
     ${chg ? `<div class="d15-msg">業者申請改出港時間：<b>${fmtS(chg.chg.from)}</b> 改為 <b>${fmtS(chg.f.outTime)}</b>（${esc(chg.chg.reason || '')}）</div>` : ''}
-    <div class="d15-cards">${cards}</div>
+    <div class="d15-cards">${cards}</div>${rvBox25(vid)}
     ${v.berthId ? `<div class="d15-loc"><h5>位置圖　${esc(berth(v.berthId)?.name || '')}${v.move === '靠泊' ? '（靠泊中）' : v.actualOut ? '' : '（已排定）'}</h5><div id="dmap17"></div></div>` : ''}
     <div class="d15-sec"><h5>自動檢核</h5>${chips15(chk15(v))}</div>
     <div class="d15-sec"><h5>這張單的申請項目</h5><table class="it15">${itemRows || '<tr><td class="muted">無</td></tr>'}</table></div>
@@ -5177,15 +5178,15 @@ showApp = function (id) { const a = S.apps.find(x => x.id === id); if (a) doc15(
 /* ---------- 進出港申請頁 ---------- */
 let A15 = { st: '' };
 const ST15 = () => [['待審', isStaff() ? '待審核' : '審核中'], ['核准', '已核准'], ['在港', '在港'], ['出港', '已出港'], ['退回取消', '退回／取消'], ['全部', '全部']];
-const stMatch15 = (v, k) => { const x = docSt15(v).k; return k === '全部' || (k === '退回取消' ? ['退回', '取消'].includes(x) : x === k); };
+const stMatch15 = (v, k) => { const d = docSt15(v), x = d.k; return k === '全部' || (k === '退回取消' ? ['退回', '取消'].includes(x) : x === k) || (k === '待審' && !!d.op25); };
 function row15(v, showShip) {
-  const s = ship(v.shipId), st = docSt15(v), inT = dT15(v), outT = v.actualOut || v.outTime, sameDay = fmtD(inT) === fmtD(outT), rv = canRv15() && st.k === '待審';
+  const s = ship(v.shipId), st = docSt15(v), inT = dT15(v), outT = v.actualOut || v.outTime, sameDay = fmtD(inT) === fmtD(outT), rv = canRv15() && (st.k === '待審' || !!st.op25);
   return `<div class="r15" onclick="doc15('${v.id}')" style="--c:${shipColor(s)}">
     <div class="tm"><div><small>進港</small><b>${fmtT(inT)}</b></div><i>→</i><div><small>出港</small><b>${sameDay ? fmtT(outT) : fmtS(outT)}</b></div></div>
     ${showShip ? `<div class="sh"><b>${esc(s.name)}</b><span>${esc(s.type)}｜${esc(s.company)}</span></div>` : `<div class="sh"><b>${esc(v.code)}</b><span>${esc(v.prevPort || '')} → ${esc(v.nextPort || '')}</span></div>`}
     <div class="bt"><small>船席</small><b class="${v.berthId ? '' : 'none'}">${esc(berth(v.berthId)?.name || '未排')}</b></div>
     <div class="st"><span class="tag ${st.c}">${st.t}</span>${st.why ? `<small>${esc(st.why)}</small>` : ''}</div>
-    <div class="ac" onclick="event.stopPropagation()">${rv ? `<button class="btn g" onclick="apv15('${v.id}')">核准</button><button class="btn r" onclick="rej15('${v.id}')">退回</button>` : ''}<button class="btn" onclick="doc15('${v.id}')">查看</button></div></div>`;
+    <div class="ac" onclick="event.stopPropagation()">${rv ? `<button class="btn g" onclick="apv15('${v.id}')">${apLbl25(v)}</button><button class="btn r" onclick="rej15('${v.id}')">退回</button>` : ''}<button class="btn" onclick="doc15('${v.id}')">查看</button></div></div>`;
 }
 function dayGroups15(list, showShip) {
   const g = groupBy(list.slice().sort((a, b) => dT15(a) - dT15(b)), v => dayStart0(dT15(v))), t0 = dayStart(0);
@@ -5201,7 +5202,7 @@ VIEWS.apply = () => {
   const inShip = A13.open ? all.filter(v => v.shipId === A13.open) : all;
   const list = inShip.filter(v => stMatch15(v, A15.st));
   window._x15 = list.map(v => v.id);
-  const okIds = canRv15() ? list.filter(v => docSt15(v).k === '待審' && ok15(v)).map(v => v.id) : []; window._ok15 = okIds;
+  const okIds = canRv15() ? list.filter(v => isPend25(v) && ok15(v)).map(v => v.id) : []; window._ok15 = okIds;
   const cos = [...new Set(ships.map(s => s.company))].sort();
   const tabs = `<div class="stt15">${ST15().map(([k, n]) => { const c = inShip.filter(v => stMatch15(v, k)).length; return `<a class="${A15.st === k ? 'on' : ''} k-${k}" onclick="A15.st='${k}';render()">${n}<b>${c}</b></a>`; }).join('')}</div>`;
   const flt = `<div class="flt15"><div class="chips">${RNG13.map(([k, n]) => `<button class="${A13.rng === k ? 'on' : ''}" onclick="rng13('${k}')">${n}</button>`).join('')}</div>
@@ -5215,7 +5216,7 @@ VIEWS.apply = () => {
   let body;
   if (A13.view !== 'list' && !A13.open && !one) {
     const g = groupBy(list, v => v.shipId);
-    const rows = Object.entries(g).map(([sid, vs]) => ({ s: ship(sid), vs, p: vs.filter(v => docSt15(v).k === '待審').length, nx: vs.filter(v => !v.actualOut && v.status !== '停航取消').sort((a, b) => dT15(a) - dT15(b))[0] })).sort((a, b) => b.p - a.p || (a.nx ? dT15(a.nx) : 9e15) - (b.nx ? dT15(b.nx) : 9e15));
+    const rows = Object.entries(g).map(([sid, vs]) => ({ s: ship(sid), vs, p: vs.filter(v => isPend25(v)).length, nx: vs.filter(v => !v.actualOut && v.status !== '停航取消').sort((a, b) => dT15(a) - dT15(b))[0] })).sort((a, b) => b.p - a.p || (a.nx ? dT15(a.nx) : 9e15) - (b.nx ? dT15(b.nx) : 9e15));
     body = rows.map(r => `<div class="sr15" onclick="A13.open='${r.s.id}';render()" style="--c:${shipColor(r.s)}"><div class="nm"><b>${esc(r.s.name)}</b><span>${esc(r.s.type)}｜${esc(r.s.company)}</span></div>
       <div class="n"><b>${r.vs.length}</b> 張</div><div class="p">${r.p ? `<span class="tag t-wait">${staff ? '待審核' : '審核中'} ${r.p}</span>` : ''}</div>
       <div class="nx">${r.nx ? `下一張　${fmtS(dT15(r.nx))} 進港` : ''}</div><div class="go">看這艘船 ›</div></div>`).join('');
@@ -5235,12 +5236,12 @@ function exp15() {
 
 /* ---------- 審核中心 ---------- */
 let RV15 = { k: '全部' };
-const pendType15 = v => { const ps = pend15(v.id); return ps.some(a => a.kind === '進港') ? '進出港申請' : ps.some(a => a.kind === '出港' && a.chg) ? '改出港時間' : ps.some(a => a.kind === '移泊') ? '移泊申請' : ps.some(a => a.kind.includes('預報')) ? '預報' : '其他'; };
+const pendType15 = v => { const ps = pend15(v.id); return ps.some(a => a.kind === '進港') ? '進港審核' : ps.some(a => a.kind === '出港' && !a.chg) ? '出港審核' : ps.some(a => a.kind === '出港' && a.chg) ? '改出港時間' : ps.some(a => a.kind === '移泊') ? '移泊申請' : ps.some(a => a.kind.includes('預報')) ? '預報' : '其他'; };
 VIEWS.review = () => {
   AC15 = null; const rv = canRv15();
   const docs = S.voyages.filter(v => pend15(v.id).length).sort((a, b) => dT15(a) - dT15(b));
   const leave = S.apps.filter(a => a.kind === '出港' && a.status === '通過' && voy(a.voyageId) && voy(a.voyageId).actualIn && !voy(a.voyageId).actualOut).sort((x, y) => x.f.outTime - y.f.outTime);
-  const K = ['全部', '進出港申請', '改出港時間', '移泊申請', '預報'];
+  const K = ['全部', '進港審核', '出港審核', '改出港時間', '移泊申請', '預報'];
   const cnt = k => k === '全部' ? docs.length : docs.filter(v => pendType15(v) === k).length;
   const tabs = `<div class="stt15">${K.map(k => `<a class="${RV15.k === k ? 'on' : ''}" onclick="RV15.k='${k}';render()">${k === '全部' ? '全部待審' : k}<b>${cnt(k)}</b></a>`).join('')}<a class="${RV15.k === '檢查' ? 'on' : ''}" onclick="RV15.k='檢查';render()">移民署出港檢查<b>${leave.filter(a => !a.checked).length}</b></a></div>`;
   if (RV15.k === '檢查') return `<div class="title"><h2>審核中心</h2></div>${tabs}<div class="ls15">${leave.map(a => { const v = voy(a.voyageId), s = ship(v.shipId); return `<div class="r15" style="--c:${shipColor(s)}" onclick="doc15('${v.id}')"><div class="tm"><div><small>預計出港</small><b>${fmtS(v.outTime)}</b></div></div><div class="sh"><b>${esc(s.name)}</b><span>${esc(s.type)}｜往 ${esc(v.nextPort || '')}</span></div><div class="bt"><small>船席</small><b>${esc(berth(v.berthId)?.name || '')}</b></div><div class="st">${a.checked ? '<span class="tag t-ok">檢查完畢</span>' : '<span class="tag t-wait">待檢查</span>'}</div>
@@ -5254,7 +5255,7 @@ VIEWS.review = () => {
       <div class="sh"><b>${esc(s.name)}</b><span>${esc(s.company)}</span></div>
       <div class="ty"><span class="tag t-wait">${t}</span>${ch ? `<small>${fmtS(ch.chg.from)} → ${fmtS(ch.f.outTime)}</small>` : ''}</div>
       <div class="ck">${ok ? '<span class="okk">✔ 檢核都通過</span>' : chips15(c.filter(([o]) => !o))}</div>
-      <div class="ac" onclick="event.stopPropagation()">${rv ? `<button class="btn g" onclick="apv15('${v.id}')">核准</button><button class="btn r" onclick="rej15('${v.id}')">退回</button>` : ''}<button class="btn" onclick="doc15('${v.id}')">查看</button></div></div>`; }).join('') || '<div class="empty">目前沒有待審核的單</div>'}</div>`;
+      <div class="ac" onclick="event.stopPropagation()">${rv ? `<button class="btn g" onclick="apv15('${v.id}')">${apLbl25(v)}</button><button class="btn r" onclick="rej15('${v.id}')">退回</button>` : ''}<button class="btn" onclick="doc15('${v.id}')">查看</button></div></div>`; }).join('') || '<div class="empty">目前沒有待審核的單</div>'}</div>`;
 };
 
 /* ---------- 新增申請（4 步驟）：進出港一次申請、改出港時間、移泊 ---------- */
@@ -5321,7 +5322,7 @@ wzDraw = function () {
       const fb = freeBerths12(s, wzIn(), wzOut15(), null, '').slice(0, 5); if (d.berthId && !fb.find(x => x.b.id === d.berthId)) d.berthId = '';
       const hrs = Math.round((wzOut15() - wzIn()) / 36e5 * 10) / 10;
       body = `<div class="wz15-two"><div class="wz15-box"><div class="wz12-sec">預計進港</div>${dayPick('day')}<div class="wz12-row"><div class="f"><label>時間</label><input type="time" value="${d.hm}" onchange="wzSet('hm',this.value)"></div></div></div>
-        <div class="wz15-box"><div class="wz12-sec">預計出港</div><div class="chips">${[1, 2, 3, 4, 6, 8].map(h => `<button class="${d.stay === h ? 'on' : ''}" onclick="stay15(${h});wzDraw()">停 ${h} 小時</button>`).join('')}<button class="${d.stay === 'night' ? 'on' : ''}" onclick="stay15('night');wzDraw()">過夜</button></div>
+        <div class="wz15-box"><div class="wz12-sec">預計出港</div>
           <div class="wz12-row"><div class="f"><label>日期</label><input type="date" value="${fmtD(d.oday)}" onchange="if(this.value)wzSet('oday',new Date(this.value+'T00:00').getTime())"></div><div class="f"><label>時間</label><input type="time" value="${d.ohm}" onchange="wzSet('ohm',this.value)"></div></div></div></div>
         <div class="wz12-sum">進港 <b>${fmtS(wzIn())}</b>　→　出港 <b>${fmtS(wzOut15())}</b>　停留 <b>${hrs > 0 ? hrs : '—'}</b> 小時</div>
         <div class="wz12-row">${portIn('prevPort', '從哪裡來')}${portIn('nextPort', '下一港去哪')}</div>
@@ -5738,7 +5739,7 @@ wzKind = function (k) {
   const blank = { inTime: 0, outTime: 0, prevPort: '', nextPort: '', berthId: '' };
   WZ.x = { ...baseFields(k === '移泊' ? '移泊' : k, voy(WZ.d.voyageId) || blank, s), ...(lv && k.startsWith('進港') ? lv.f : {}) };
   const lo = lv && outA15(lv.voyageId); WZ.xo = { ...baseFields('出港', blank, s), ...(lo ? lo.f : {}) };
-  WZ.att = k === '進港' ? filesOf17(lv).map(f => ({ ...f })) : []; WZ.op17 = WZ.op17 || {};
+  WZ.att = []; WZ.last25 = k === '進港' ? filesOf17(lv).map(f => ({ ...f })) : []; WZ.op17 = WZ.op17 || {};
 };
 const _wb17 = wzBuild;
 wzBuild = function () {
@@ -5752,7 +5753,7 @@ function wzExtra17() {
   const det = (key, t, n, inner) => `<details class="x17" data-k="${esc(key)}" ${op[key] ? 'open' : ''}><summary>${esc(t)}<small>${n} 項</small></summary>${inner}</details>`;
   const oData = Object.fromEntries(Object.entries(WZ.xo || {}).map(([a, b]) => ['o_' + a, b]));
   let att = '';
-  if (WZ.kind === '進港') att = `<div class="wz12-sec">附件</div><table class="it15 att17">${attKinds17(s).map(k => { const f = WZ.att.filter(x => x.kind === k);
+  if (WZ.kind === '進港') att = `<div class="wz12-sec">附件${!WZ.att.length && (WZ.last25 || []).length ? `<button class="btn s" style="margin-left:10px" onclick="WZ.att=WZ.last25.map(f=>({...f}));wzDraw()">帶入上次的附件（${WZ.last25.length} 個）</button>` : ''}</div><table class="it15 att17">${attKinds17(s).map(k => { const f = WZ.att.filter(x => x.kind === k);
     return `<tr><td><b>${k}</b>${k === '船員名單' ? '<span class="req">*</span>' : ''}</td><td>${f.map(x => `${esc(x.name)}${x.size ? ` <small class="muted">${kb17(x.size)}</small>` : ''} <a class="del17" onclick="wzAttDel17('${x.id}')">移除</a>`).join('<br>') || '<span class="muted">未上傳</span>'}</td><td style="text-align:right"><label class="btn s">選擇檔案<input type="file" hidden onchange="wzAttUp17('${k}',this)"></label></td></tr>`; }).join('')}</table>`;
   return `<div class="wz17x"><div class="wz12-sec">其他申請資料</div>
     ${secs.map(([t, fl]) => det(t, t, fl.length, `<div class="form c3" data-sc="in">${fl.map(f => fieldHtml8(f, WZ.x)).join('')}</div>`)).join('')}
@@ -6440,11 +6441,11 @@ function accApply19(kind) {
   const roles = AA19.kind === '法人' ? ['航商', '船務代理', '裝卸業者', '砂石業者', '其他'] : ['小船業者', '其他'];
   v.role = v.role || roles[0];
   const body = `<div class="aa19"><div class="aa19t">${AA19.kind}帳號申請<a onclick="AA19=null;accApply19()">重選類別</a></div><div class="wz12-row aa19f">
-    ${AA19.kind === '法人' ? F('name', '公司（機關）名稱', '例：金門○○航運股份有限公司') + F('taxId', '統一編號', '8 碼數字') + F('owner', '負責人') + F('tel', '公司電話', '082-') + F('contact', '聯絡人姓名')
+    ${AA19.kind === '法人' ? F('name', '公司（機關）名稱', '例：金門○○航運股份有限公司') + F('taxId', '統一編號', '8 碼數字').replace('<input ', '<input inputmode="numeric" maxlength="8" ').replace("oninput=\"AA19.v['taxId']=this.value\"", "oninput=\"this.value=this.value.replace(/\\D/g,'').slice(0,8);AA19.v['taxId']=this.value\"") + F('owner', '負責人') + F('tel', '公司電話', '例：082-112233#520') + F('contact', '聯絡人姓名')
       : F('name', '姓名') + F('idNo', '身分證字號', '例：W100000000')}
-    ${F('phone', '手機', '09xx-xxxxxx')}
+    ${F('phone', '手機', '例：0912-345678 或 +86 138-0000-0000')}
     <div class="f"><label>業者類別</label><select onchange="AA19.v.role=this.value">${roles.map(r => `<option ${v.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-    ${F('account', '申請帳號', '英文或數字 4～20 碼')}${F('pw', '密碼', '至少 8 碼，含英文與數字', 'password')}${F('pw2', '確認密碼', '', 'password')}
+    ${F('account', '申請帳號', '英文或數字 4～20 碼')}${F('pw', '密碼', '8 碼以上，含大小寫英文、數字、符號', 'password')}${F('pw2', '確認密碼', '', 'password')}
     <div class="f full"><label>Email（會寄驗證碼到這個信箱）</label><div class="aa19em"><input id="aa19_email" value="${esc(v.email || '')}" oninput="AA19.v.email=this.value;AA19.ok=false" placeholder="name@example.com"><button class="btn" onclick="aaCode19()">${AA19.code ? '重寄驗證碼' : '寄送驗證碼'}</button></div></div>
     <div class="f full"><label>驗證碼</label><div class="aa19em"><input id="aa19_vc" maxlength="6" placeholder="6 位數字" value="${esc(v.vc || '')}" oninput="AA19.v.vc=this.value">${AA19.ok ? '<span class="tag t-ok">已驗證</span>' : `<button class="btn" onclick="aaVerify19()">驗證</button>`}</div></div>
     </div><div id="aa19e" class="err14"></div></div>`;
@@ -6462,8 +6463,9 @@ function aaCheck19(forCode) {
       return aaErr19(`此${k === '法人' ? '統一編號' : '身分證字號'}已申請過帳號，不能重複申請；如需新增使用者請洽港務處`);
     if (!/^[A-Za-z0-9_]{4,20}$/.test(v.account || '')) return aaErr19('帳號需為英文或數字 4～20 碼');
     if (S.users.some(u => u.account.toLowerCase() === v.account.toLowerCase()) || (S.accApp19 || []).some(a => a.status === '待審核' && a.account.toLowerCase() === v.account.toLowerCase())) return aaErr19('這個帳號已有人使用');
-    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(v.pw || '')) return aaErr19('密碼至少 8 碼，且要有英文與數字'); if (v.pw !== v.pw2) return aaErr19('兩次密碼不一致');
-    if (!/^09\d{2}-?\d{6}$/.test((v.phone || '').trim())) return aaErr19('手機格式不正確');
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(v.pw || '')) return aaErr19('密碼至少 8 碼，需同時有大寫英文、小寫英文、數字、特殊符號（例：Abcd123!）'); if (v.pw !== v.pw2) return aaErr19('兩次密碼不一致');
+    if (!(v.phone || '').trim()) return aaErr19('請輸入手機'); if (!/^[\d+\-\s()#]+$/.test(v.phone.trim())) return aaErr19('手機只能輸入數字、＋、－、空白、括號');
+    if ((v.tel || '').trim() && !/^[\d+\-\s()#轉分機extEXT.]+$/.test(v.tel.trim())) return aaErr19('公司電話只能輸入數字、－、#（分機）');
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return aaErr19('Email 格式不正確');
   return true;
@@ -7651,7 +7653,7 @@ VIEWS.flight = () => {
     <div class="tbl"><table class="fl20"><tr><th>時間</th><th>船舶</th><th>航線</th><th>方向</th><th>登船口</th><th>狀態</th><th class="num">載客數／容量</th><th class="num">載客率</th><th>來源</th><th>調度</th><th></th></tr>
     ${fl.map(f => `<tr class="${act(f) ? '' : 'off20'}"><td><b>${fmtT(f.time)}</b>${f.newTime19 ? `<div class="small">→ ${fmtT(f.newTime19)}</div>` : ''}</td><td>${esc(ship(f.shipId).name)}</td><td>${esc(f.from)} → ${esc(f.to)}</td><td>${f.dir}</td>
       <td>${ro || f.dir === '入境' ? esc(f.dir === '入境' ? '—' : f.gate) : `<select class="btn s" onchange="setGate('${f.id}',this.value)">${gates.map(g => `<option ${g === f.gate ? 'selected' : ''}>${g}</option>`).join('')}</select>`}</td>
-      <td>${tag(f.status || '正常')}${f.reason ? `<div class="small muted">${esc(f.reason)}</div>` : ''}</td><td class="num">${f.pax || 0} / ${f.cap}${chg(f)}</td><td class="num">${f.cap ? Math.round((f.pax || 0) / f.cap * 100) : 0}%</td>
+      <td>${tag(f.status || '正常')}${f.reason ? `<div class="small muted">${esc(f.reason)}</div>` : ''}</td><td class="num">${f.pax || 0} / ${f.cap}${chg(f)}</td><td class="num">${pct25(f.pax || 0, f.cap)}%</td>
       <td><span class="src20 ${(f.src20 || '票務') === '票務' ? '' : 'man'}">${(f.src20 || '票務') === '票務' ? '票務同步' : '手動新增'}</span></td><td>${btns(f)}</td>
       <td style="white-space:nowrap">${ro ? '' : `<button class="btn s" onclick="editFlight('${f.id}')">編輯</button>${staff || f.src20 === '手動' ? `<button class="btn r s" onclick="delFlight('${f.id}')">刪除</button>` : ''}`}</td></tr>`).join('') || '<tr><td colspan="11" class="empty">當日無航班</td></tr>'}</table></div>`;
 };
@@ -8347,7 +8349,7 @@ function revCards21() {
       return `<div class="rv21" style="--c:${shipColor(s)}"><div class="h" onclick="doc15('${v.id}')">${shipSvg21(s.type, 44, 13)}<b>${esc(s.name)}</b><span class="tag t-wait">${t}</span></div>
         <div class="t" onclick="doc15('${v.id}')">${ch ? `改出港 ${fmtS(ch.chg.from)} → <b>${fmtS(ch.f.outTime)}</b>` : `進港 <b>${fmtS(dT15(v))}</b> → 出港 <b>${fmtS(v.outTime)}</b>`}<small>${esc(v.prevPort || '')} → ${esc(v.nextPort || '')}｜${esc(s.company)}</small></div>
         <div class="c">${ok ? '<span class="okk">✔ 檢核都通過</span>' : chips15(c.filter(([o]) => !o))}</div>
-        <div class="a">${rv ? `<button class="btn g s" onclick="P8.tab='wait';apv15('${v.id}')">核准</button><button class="btn r s" onclick="rej15('${v.id}')">退回</button>` : ''}<button class="btn s" onclick="doc15('${v.id}')">看單</button></div></div>`; }).join('')}`;
+        <div class="a">${rv ? `<button class="btn g s" onclick="P8.tab='wait';apv15('${v.id}')">${apLbl25(v)}</button><button class="btn r s" onclick="rej15('${v.id}')">退回</button>` : ''}<button class="btn s" onclick="doc15('${v.id}')">看單</button></div></div>`; }).join('')}`;
 }
 const _vm21 = VIEWS.map;
 VIEWS.map = () => {
@@ -8669,10 +8671,538 @@ _st22.textContent = `
 `;
 document.head.appendChild(_st22);
 
-/* ---------- 啟動 ---------- */
-startApp();
+/* ---------- 啟動：V26 起移到檔案最後 ---------- */
+
+/* ===================== V25：115/12/09 港務處回饋（進出港分開審核、進出港報告單、船舶動態維護、舊版旅客報表、AIS 即時船位） ===================== */
+const pct25 = (a, b) => b ? (a / b * 100).toFixed(2) : '0.00';
+const rocD25 = t => { if (!t) return ''; const d = new Date(t); return `${d.getFullYear() - 1911}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`; };
+const rocC25 = t => { if (!t) return ''; const d = new Date(t); return `${d.getFullYear() - 1911}年${pad(d.getMonth() + 1)}月${pad(d.getDate())}日`; };
+const ymdh25 = t => { if (!t) return '　　 年 　 月 　 日 　 時 　 分'; const d = new Date(t); return `${d.getFullYear()} 年 ${pad(d.getMonth() + 1)} 月 ${pad(d.getDate())} 日 ${pad(d.getHours())} 時 ${pad(d.getMinutes())} 分`; };
+
+// ---------- 1. 進出港分開審核：同一張申請，進港、出港各審一次 ----------
+// 出港審核要等進港核准、船進港後才開放
+function outWait25(a) {
+  if (!a || a.kind !== '出港' || a.chg) return false;
+  const v = voy(a.voyageId); if (!v) return false;
+  const m = apV15(a.voyageId).find(x => x.kind === '進港');
+  if (m && m.status !== '通過') return true;
+  return !v.actualIn && v.move !== '靠泊';
+}
+const isPend25 = v => pend15(v.id).length > 0;
+function apLbl25(v) { const ps = v ? pend15(v.id) : []; return ps.some(a => a.kind === '進港') ? '核准進港' : ps.some(a => a.kind === '出港' && !a.chg) ? '核准出港' : '核准'; }
+const rvDef25 = () => (S.users.find(u => u.r2 === '港航承辦') || S.users.find(u => u.r2 === '港務處主管') || {}).name || '港務處';
+function rvN25(a) { if (!a) return ''; if (a.reviewer) return a.reviewer; const l = S.logs.find(x => /核/.test(x.action) && x.target.includes(String(a.no))); return l ? l.user : rvDef25(); }
+function rvT25(a) { if (!a) return 0; if (a.reviewed) return a.reviewed; const l = S.logs.find(x => /核/.test(x.action) && x.target.includes(String(a.no))); return l ? l.time : (a.created || Date.now()) + 3600e3; }
+// 每張進出港申請都要有一筆出港審核
+function ensurePairs25() {
+  if (!S.apps || !S.voyages) return 0; let n = 0; AC15 = null;
+  S.voyages.forEach(v => {
+    const as = apV15(v.id), m = as.find(a => a.kind === '進港'); if (!m || as.some(a => a.kind === '出港')) return;
+    const st = m.status === '註銷' ? '註銷' : v.actualOut ? '通過' : '待審';
+    const o = mkApp('出港', v, st, 1); o.pr25 = 1; o.created = (m.created || v.inTime) + 60e3; o.applicant = m.applicant;
+    if (st === '通過') { o.reviewer = rvN25(m); o.reviewed = Math.max(v.actualIn || 0, (v.actualOut || 0) - 40 * 60e3); }
+    S.apps.push(o); n++;
+  });
+  AC15 = null; return n;
+}
+const _ds25 = docSt15;
+docSt15 = function (v) {
+  const ps = pend15(v.id), o = outA15(v.id);
+  if (ps.length && o && ps.every(a => a === o)) { o.status = '通過'; let r; try { r = _ds25(v); } finally { o.status = '待審'; } return { ...r, why: '出港待審核', op25: true }; }
+  const r = _ds25(v);
+  if (r.k === '待審') r.why = [...new Set(ps.map(a => a.kind === '進港' ? '進港審核' : a.kind === '出港' ? (a.chg ? '改出港時間' : '出港審核') : KL15[a.kind]))].join('、');
+  return r;
+};
+pendingCount = function () { const ids = new Set(visibleShips().map(s => s.id)); return S.apps ? S.apps.filter(a => a.status === '待審' && ids.has(a.shipId) && !outWait25(a)).length : 0; };
+// 新增申請：出港一律待審（進港由業者送審，港務處代申請時只核准進港）
+const _ws25 = wzSubmit;
+wzSubmit = function () {
+  const seq0 = S.appSeq, k = WZ.kind; _ws25();
+  if (k !== '進港') return;
+  S.apps.filter(a => a.no > seq0 && a.kind === '出港' && !a.chg).forEach(a => { a.status = '待審'; delete a.reviewer; delete a.reviewed; });
+  ensurePairs25(); AC15 = null; save(); if (!$('#modal').classList.contains('on')) render();
+};
+const _wd25 = wzDraw;
+wzDraw = function () {
+  _wd25();
+  if (WZ.kind === '進港') document.querySelectorAll('#modal .mfoot .btn').forEach(b => { if (b.textContent.trim() === '送出並核准') b.textContent = '送出並核准進港'; });
+};
+// 核准後通知「可列印報告單」
+const _apv25 = apv15;
+apv15 = function (vids) {
+  vids = [].concat(vids); const kinds = vids.length === 1 ? pend15(vids[0]).map(a => a.kind === '出港' && !a.chg ? '出港' : a.kind) : [];
+  _apv25(vids);
+  if (vids.length === 1) { const v = voy(vids[0]); if (!v) return; AC15 = null;
+    if (kinds.includes('進港') && mainA15(v.id)?.status === '通過') toast(`已核准進港，<a style="color:#fff;text-decoration:underline;cursor:pointer" onclick="rptIn25('${v.id}')">列印船舶進港報告單</a>`, 'ok');
+    if (kinds.includes('出港') && outA15(v.id)?.status === '通過') toast(`已核准出港，<a style="color:#fff;text-decoration:underline;cursor:pointer" onclick="rptOut25('${v.id}')">列印船舶出港報告單</a>`, 'ok'); }
+};
+function rvBox25(vid) {
+  const m = mainA15(vid), o = outA15(vid); if (!m && !o) return '';
+  const row = (t, a, wait) => {
+    const st = !a ? '—' : a.status === '通過' ? '已核准' : a.status === '待審' ? (wait ? (t === '出港審核' && m && m.status !== '通過' ? '進港核准後' : '船進港後審核') : '待審核') : a.status;
+    const cls = !a ? 't-gray' : a.status === '通過' ? 't-ok' : a.status === '待審' ? (wait ? 't-gray' : 't-wait') : 't-no';
+    const ok = a && a.status === '通過';
+    return `<tr><td><b>${t}</b></td><td><span class="tag ${cls}">${st}</span></td><td>${ok ? esc(rvN25(a)) : ''}</td><td>${ok ? rocD25(rvT25(a)) + ' ' + fmtT(rvT25(a)) : ''}</td>
+      <td style="text-align:right">${ok ? `<button class="btn s" onclick="${t === '進港審核' ? 'rptIn25' : 'rptOut25'}('${vid}')">列印${t === '進港審核' ? '進港' : '出港'}報告單</button>` : ''}</td></tr>`;
+  };
+  return `<div class="d15-sec rv25"><h5>審核紀錄（進港、出港分開審核）</h5><table class="it15"><tr><th>項目</th><th>狀態</th><th>簽證人員</th><th>簽證日期</th><th></th></tr>${row('進港審核', m, false)}${row('出港審核', o, outWait25(o))}</table></div>`;
+}
+
+// ---------- 2. 船舶進港報告單／船舶出港報告單（舊系統格式） ----------
+const SHIPK25 = { '小三通客船': '客船 Passenger', '貨船': '貨船 Cargo', '砂石船': '貨船 Cargo', '遊艇': '遊艇 Yacht', '漁船': '漁船 Fishing', '自用小船': '其他 Others' };
+const OPK25 = { '定期船': '定期船 Liner', '非定期船': '不定期船 Tramp', '同盟船': '同盟船 Conference', '非同盟船': '非同盟船 Non-Conference' };
+const PORTN25 = () => ({ '水頭': '水頭', '料羅': '料羅', '九宮': '九宮' }[CP15()] || '水頭');
+function stamp25(t) {
+  return `<svg class="stamp" viewBox="0 0 140 140" width="118" height="118"><defs><path id="sp25t" d="M27,70 A43,43 0 0 1 113,70"/><path id="sp25b" d="M21,72 A49,49 0 0 0 119,72"/></defs>
+    <circle cx="70" cy="70" r="64" fill="none" stroke="#2b5bd7" stroke-width="3"/><circle cx="70" cy="70" r="57" fill="none" stroke="#2b5bd7" stroke-width="1"/>
+    <text font-size="11.5" fill="#2b5bd7" font-weight="700"><textPath href="#sp25t" startOffset="50%" text-anchor="middle">金門縣港務處港航課</textPath></text>
+    <text font-size="11.5" fill="#2b5bd7" font-weight="700" letter-spacing="1"><textPath href="#sp25b" startOffset="50%" text-anchor="middle">船舶進出港簽證章</textPath></text>
+    <text x="70" y="79" font-size="22" fill="#2b5bd7" text-anchor="middle" font-family="Arial">${rocD25(t)}</text></svg>`;
+}
+function rptWin25(title, body, land) {
+  const w = window.open('', '_blank'); if (!w) { toast('請允許瀏覽器開啟新視窗後再試一次'); return; }
+  w.document.write(`<html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+    @page{size:A4 ${land ? 'landscape' : 'portrait'};margin:10mm}body{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;color:#000;margin:0;padding:8px}
+    h1{text-align:center;font-size:21px;font-weight:500;margin:0;letter-spacing:2px}h1+div{text-align:center;font-size:18px;letter-spacing:1px;margin-bottom:4px}
+    .no{text-align:right;font-size:12px;margin-top:-22px;margin-bottom:6px}table.r{width:100%;border-collapse:collapse;table-layout:fixed}table.r td{border:1.5px solid #000;vertical-align:top;padding:3px 4px;font-size:12px;line-height:1.35}
+    .v{background:#e8e8e8;padding:0 3px;display:inline-block;min-width:1em}.c{text-align:center;vertical-align:middle!important}.st{text-align:center;vertical-align:middle!important}
+    .ft{display:grid;font-size:12.5px;margin-top:4px;line-height:1.7}.nt{font-size:12.5px;margin-top:22px;line-height:1.9}.stamp{display:block;margin:auto}
+    .tbar{position:fixed;top:6px;right:8px}@media print{.tbar{display:none}}</style></head><body><div class="tbar"><button onclick="print()">列印</button></div>${body}<script>setTimeout(()=>print(),400)<\/script></body></html>`);
+  w.document.close();
+}
+function rptIn25(vid) {
+  AC15 = null; const v = voy(vid), m = v && mainA15(vid); if (!m || m.status !== '通過') { toast('進港核准後才能列印進港報告單'); return; }
+  const s = ship(v.shipId), f = { ...(m.f || {}) }, V = x => `<span class="v">${x ?? ''}</span>`, rt = rvT25(m), nat = s.nation || '中華民國';
+  const no = `KMI${new Date(rt).getFullYear()}${pad(new Date(rt).getMonth() + 1)}${pad(new Date(rt).getDate())}${String(m.no).padStart(6, '0')}`;
+  const crew = (+f.crewTW || 0) + (+f.crewFR || 0), pax = (+f.paxTW || 0) + (+f.paxFR || 0);
+  const body = `<h1>船舶進港報告單</h1><div>SHIPS ARRIVING REPORT</div><div class="no">編號：${no}</div>
+  <table class="r"><colgroup><col style="width:12.5%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:12.5%"></colgroup>
+  <tr><td colspan="2">船名　${V(esc(s.name))}<br>船舶統一編號　${V(esc(s.regNo || String(10000 + (s.cum || 0) % 9000).padStart(6, '0')))}</td><td colspan="2">國籍 Nationality<br>${V(esc(nat))}</td><td colspan="2">船籍港 Port of Registry<br>${V(esc(s.regPort || (nat === '中華民國' ? '高雄' : '廈門')))}</td><td colspan="2" rowspan="4" class="st">${stamp25(rt)}</td></tr>
+  <tr><td colspan="2">總長度 L. O. A.<br>${f.len ? V(f.len + '公尺') : ''}</td><td colspan="2">垂線間長 L. B. P.</td><td colspan="2">型寬 Breadth<br>${f.width ? V(f.width + '公尺') : ''}</td></tr>
+  <tr><td colspan="2">載重噸 D. W. T.</td><td colspan="2">總噸 G. R. T.<br>${V((f.gt || s.gt) + '噸')}</td><td colspan="2">淨噸 N. R. T.<br>${V(Math.round((f.gt || s.gt) * .35) + '噸')}</td></tr>
+  <tr><td>建造年份<br>Year Built<br>${V(s.built || '')}</td><td>船速<br>Speed</td><td colspan="2">船書船速<br>Speed Registered<br>${f.speed ? V(f.speed + '浬') : ''}</td><td colspan="2">本航次平均船速(浬)<br>Average speed current voyage<br>${f.avgSpeed ? V(f.avgSpeed) : ''}</td></tr>
+  <tr><td colspan="2">呼號<br>Signal letters<br>${V(esc(s.callSign || ''))}</td><td colspan="4">到港時吃水<br>Draft on 前 ${V((f.draftF ?? '') + '公尺')}；後 ${V((f.draftA ?? '') + '公尺')}<br>Arrival F.　英尺；A.英尺</td><td colspan="2">檢查證書日期至<br>Cert. Expires<br>${f.cert ? V(esc(f.cert)) : ''}</td></tr>
+  <tr style="height:70px"><td colspan="4">船舶種類 Kinds of Ships<br><br>${V(SHIPK25[s.type] || '其他 Others')}</td><td colspan="4">營運種類 Classification of Ships by Operation<br><br>${V(OPK25[f.opType] || esc(f.opType || ''))}</td></tr>
+  <tr><td colspan="2">出發港及出發時間<br>First port(&amp; date)of voyage<br>${V(esc(f.prevPort || v.prevPort || ''))}</td><td colspan="2">經過前一港名稱<br>Last port of call<br>${V(esc(f.prevPort || v.prevPort || ''))}</td><td colspan="3">航行次一港名稱<br>Next port of call<br>${V(esc(f.nextPort || v.nextPort || ''))}</td><td>目的港<br>Destination<br>${V(PORTN25())}</td></tr>
+  <tr><td colspan="3">進港目的<br>Purpose of call<br>${V(esc(f.purpose || ''))}</td><td colspan="2">靠泊何處<br>To be berthed at<br>${V(esc(berth(v.berthId || f.berthId)?.name || PORTN25()))}</td><td colspan="3">預計出港日<br>E.T.D.<br>${V(ymdh25(v.outTime))}</td></tr>
+  <tr><td colspan="4">到港日期　${V(ymdh25(f.inTime || v.inTime))}<br>Date of arrival Year　Month Date Hour</td><td colspan="4">繫泊日期　${v.actualIn ? V(ymdh25(v.actualIn)) : ''}<br>Mooring Year　Month Date Hour</td></tr>
+  <tr><td colspan="8" class="c">裝載種類Shipment</td></tr>
+  <tr><td colspan="4">旅客人數 Number of Passengers<br>${V(pax)}</td><td colspan="2" rowspan="2" class="c">貨櫃<br>Containers</td><td colspan="2">載貨：${V(f.ctnFull || '')} 個　${V(f.ctnFullT || '')} 噸<br>LoadedNo.MT</td></tr>
+  <tr><td colspan="4">郵件數(件) Number of Mail(Bags)<br>${f.mail ? V(f.mail) : ''}</td><td colspan="2">空櫃：${V(f.ctnEmpty || '')} 個　　 噸<br>Empty No.MT</td></tr>
+  <tr><td colspan="4">乾貨(公噸) Dry Cargo(MT)<br>${f.dry ? V(f.dry) : ''}</td><td colspan="4" rowspan="2">危險品種類及數量<br>Type, Quantity of Dangerous Cargo<br>${f.dangerQty ? V(esc((f.dangerKind || '') + ' ' + f.dangerQty)) : ''}</td></tr>
+  <tr><td colspan="4">液體(公噸) Liquid Cargo(MT)<br>${f.liquid ? V(f.liquid) : ''}</td></tr>
+  <tr><td colspan="8">船員人數 Crew 共計　${V(crew + '人')}（中 Chinese　${V((+f.crewTW || 0) + '人')}；外 Foreigners　${V((+f.crewFR || 0) + '人')}）</td></tr></table>
+  <div class="ft" style="grid-template-columns:1.2fr 1.6fr 1.3fr 1fr"><span>船長簽名<br>Master</span><span>輪船公司或總代理簽章<br>Ships Owner Agents</span><span>簽證人員：${esc(rvN25(m))}<br>簽證日期：${rocD25(rt)}</span><span>填表日期Date<br>${rocC25(m.created || rt)}</span></div>
+  <div class="nt">附註：　1.進港報告單於船舶抵埠時由船長、輪船公司或船務代理行詳細填報本單。<br>　　　　2.船舶進港後需將航海日誌簿、進港報告單及船舶各項文書，報請當地航政機關查驗檢證。<br>　　　　3.航次：${esc(v.code)}<br>　　　　4.備註：${esc(f.remark || (s.type === '小三通客船' ? '除旅客行李外，無載運其他貨物。' : ''))}</div>`;
+  rptWin25(`船舶進港報告單_${s.name}_${v.code}`, body, false); log('列印進港報告單', `${s.name} ${v.code}`, no);
+}
+function rptOut25(vid) {
+  AC15 = null; const v = voy(vid), o = v && outA15(vid), m = v && mainA15(vid); if (!o || o.status !== '通過') { toast('出港核准後才能列印出港報告單'); return; }
+  const s = ship(v.shipId), f = { ...(m?.f || {}), ...(o.f || {}) }, V = x => `<span class="v">${x ?? ''}</span>`, rt = rvT25(o), nat = s.nation || '中華民國';
+  const cn = (a, b, u = '人') => `中 Chinese　${V(a ?? 0)}<br>外 Foreigners　${V((b ?? 0) + u)}`;
+  const body = `<h1>船舶出港報告單</h1><div>SHIPS DEPARTURE REPORT</div>
+  <table class="r"><colgroup>${Array.from({ length: 13 }, () => '<col style="width:7.69%">').join('')}</colgroup>
+  <tr><td colspan="3">船名 Name of Vessel<br>${V(esc(s.name))}</td><td colspan="3">國籍 Nationality<br>${V(esc(nat))}</td><td colspan="2">總噸　${V((f.gt || s.gt) + '噸')}<br>總長　${f.len ? V(f.len + '公尺') : ''}</td><td colspan="2">船籍港 Port of Registry<br>${V(esc(s.regPort || (nat === '中華民國' ? '高雄' : '廈門')))}</td><td colspan="3" rowspan="3" class="st">${stamp25(rt)}</td></tr>
+  <tr><td colspan="3">輪船公司<br>Ship Owner<br>${V(esc(s.company))}</td><td colspan="3">承租人或經理人姓名地址<br>Name &amp; Address of Char. Terers or Agents<br>${f.manager ? V(esc(f.manager)) : ''}</td><td colspan="2">出發港及出發時間<br>First Port(&amp; date)of Voyage<br>${V(PORTN25())}</td><td colspan="2">目的港<br>Destination<br>${V(esc(f.nextPort || v.nextPort || ''))}</td></tr>
+  <tr><td colspan="2">經過前一港名稱<br>Last port of Call<br>${V(esc(m?.f?.prevPort || v.prevPort || ''))}</td><td colspan="2">到港日期　${V(ymdh25(v.actualIn || v.inTime).replace(/ \d+ 時 \d+ 分$/, ''))}<br>Date &amp; Time of Arrival</td><td colspan="2">航行次一港名稱<br>Next port of Call<br>${V(esc(f.nextPort || v.nextPort || ''))}</td><td colspan="2">靠泊何處 To be Berthing<br>${V(esc(f.nextPort || v.nextPort || ''))}</td><td colspan="2">預計出港日期<br>E. T. D.<br>${V(ymdh25(v.outTime))}</td></tr>
+  <tr><td colspan="4" class="c">船員數<br>Number of Crew</td><td colspan="6" class="c">旅客人數<br>Number of Passengers</td><td colspan="3" class="c">郵件數<br>Number of Mail Bags</td></tr>
+  <tr><td colspan="2">甲級船員<br>Officers</td><td colspan="2">乙級船員<br>Crew</td><td colspan="2">原有旅客人數<br>Total on Board</td><td colspan="2">下船旅客人數<br>Disembarking</td><td colspan="2">上船旅客人數<br>Embarking</td><td>原有件數<br>Total</td><td>卸下數<br>Discharged</td><td>裝船數<br>Loaded</td></tr>
+  <tr><td colspan="2">${cn(f.crewATW, f.crewAFR)}</td><td colspan="2">${cn(f.crewBTW, f.crewBFR)}</td><td colspan="2">${cn(f.paxOrigTW, f.paxOrigFR)}</td><td colspan="2">${cn(f.paxOffTW, f.paxOffFR)}</td><td colspan="2">${cn(f.paxTW, f.paxFR)}</td><td></td><td></td><td></td></tr>
+  <tr><td colspan="3">貨物種類 Cargo</td><td colspan="3">原載貨 Cargo on Board</td><td colspan="3">卸貨 Cargo Dischatged</td><td colspan="4">裝貨 Cargo Loaded</td></tr>
+  ${['乾貨(公噸) Dry(MT)', '液體(公噸) Liquid(MT)', '散裝(公噸) Bulk(MT)'].map((t, i) => `<tr style="height:30px"><td colspan="3">${t}</td><td colspan="3">${i === 0 && f.cargoT ? V(f.cargoT) : ''}</td><td colspan="3"></td><td colspan="4"></td></tr>`).join('')}
+  <tr><td colspan="1" rowspan="2" class="c">貨櫃<br>Containers</td><td colspan="2">載貨個 ／ 噸<br>Loaded No. ／ MT</td><td colspan="3">${V(' ／ ')}</td><td colspan="3">${V(' ／ ')}</td><td colspan="4">${V(' ／ ')}</td></tr>
+  <tr><td colspan="2">空櫃個 ／ 噸<br>Empty No. ／ MT</td><td colspan="3">${V(' ／ ')}</td><td colspan="3">${V(' ／ ')}</td><td colspan="4">${V(' ／ ')}</td></tr></table>
+  <div class="ft" style="grid-template-columns:1.6fr 1.4fr 1.4fr 1fr"><span>船長簽名<br>Master</span><span style="text-align:center">輪船公司或總代理<br>簽章<br>出口船務代理行<br>Ships Owner Agents</span><span style="text-align:center">簽證人員：${esc(rvN25(o))}<br>簽證日期：${rocD25(rt)}</span><span style="text-align:right">填表日期Date<br>${rocC25(o.created || rt)}</span></div>
+  <div class="nt" style="margin-top:6px">備註：航次 ${esc(v.code)}</div>`;
+  rptWin25(`船舶出港報告單_${s.name}_${v.code}`, body, true); log('列印出港報告單', `${s.name} ${v.code}`, String(o.no));
+}
+
+// ---------- 3. 船舶動態維護（同舊系統：一列一船，直接按下一個動態） ----------
+let MV25 = { q: '', st: 'open', lf: '', lt: '', ef: '', et: '', s1: '', s2: '', code: '', type: '' }, MV25E = { ...MV25 };
+MV.mode = 'ctl';
+const nextSt25 = v => v.move === '靠泊' ? (v.outside ? '(移泊)港外錨區' : '(進港)靠泊') : v.move === '已出港' ? '(出港)離港' : `(進港)${STEPS9[stepIdx(v)]}`;
+function step25(vid, s) {
+  const v = voy(vid); if (!v) return;
+  if (s === '靠泊' && !v.berthId) { offerBerth12(vid, `<b>${esc(ship(v.shipId).name)}</b> 要靠泊，請先指派船席。`); return; }
+  setStep(vid, s);
+}
+function note25(vid) {
+  const v = voy(vid), t = document.getElementById('nt25_' + vid); if (!v || !t) return; const x = t.value.trim(); if (!x) { toast('請先輸入備註'); return; }
+  v.note = x; (v.notes25 = v.notes25 || []).unshift({ t: Date.now(), x, by: me().name }); log('動態備註', `${ship(v.shipId).name} ${v.code}`, x); save(); render(); toast('已送出備註', 'ok');
+}
+function mvList25() {
+  const F = MV25E, q = (F.q || '').trim().toLowerCase(), d = x => x ? new Date(x + 'T00:00').getTime() : 0;
+  let vs = visibleVoyages().filter(v => v.status === '通過' || v.actualIn);
+  if (F.st === 'open') vs = vs.filter(v => v.move !== '已出港' && !v.actualOut); else if (F.st === 'done') vs = vs.filter(v => v.move === '已出港' || v.actualOut);
+  if (q) vs = vs.filter(v => (ship(v.shipId).name + ship(v.shipId).company + (ship(v.shipId).nameEn || '')).toLowerCase().includes(q));
+  if (F.code) vs = vs.filter(v => v.code.includes(F.code.trim()));
+  if (F.type) vs = vs.filter(v => ship(v.shipId).type === F.type);
+  if (F.lf) vs = vs.filter(v => lastT(v) >= d(F.lf)); if (F.lt) vs = vs.filter(v => lastT(v) < d(F.lt) + 864e5);
+  if (F.ef) vs = vs.filter(v => v.inTime >= d(F.ef)); if (F.et) vs = vs.filter(v => v.inTime < d(F.et) + 864e5);
+  if (!F.lf && !F.lt && !F.ef && !F.et && F.st === 'open') vs = vs.filter(v => v.move === '靠泊' || v.inTime < dayStart(2));
+  const so = (k, f) => k === 'asc' ? (a, b) => f(a) - f(b) : k === 'desc' ? (a, b) => f(b) - f(a) : null;
+  vs.sort(so(F.s2, v => v.inTime) || so(F.s1, lastT) || ((a, b) => (a.move === '靠泊') - (b.move === '靠泊') || lastT(b) - lastT(a)));
+  return vs.slice(0, 120);
+}
+function mvCtl25() {
+  const ro = !canEdit(), F = MV25, list = mvList25();
+  const inp = (k, ph, w = 170, t = 'text') => `<input type="${t}" class="i25" style="width:${w}px" placeholder="${ph}" value="${esc(F[k] || '')}" onchange="MV25.${k}=this.value">`;
+  const sel = (k, opts) => `<select class="i25" onchange="MV25.${k}=this.value">${opts.map(([v, t]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const sortO = [['', '無'], ['desc', '新→舊'], ['asc', '舊→新']];
+  const srch = `<div class="mv25s"><div class="r r1"><label>關鍵字</label>${inp('q', '船舶名稱、申請公司', 190)}${sel('st', [['open', '未結案動態資料'], ['done', '已結案動態資料'], ['all', '全部動態資料']])}
+      <label class="s">航次</label>${inp('code', '', 140)}<label class="s">船種</label>${sel('type', [['', '請選擇'], ...['小三通客船', '貨船', '砂石船', '漁船', '遊艇', '自用小船'].map(t => [t, t])])}
+      <span class="sp"></span><button class="btn p" onclick="MV25E={...MV25};render()">搜尋</button><button class="btn" onclick="MV25={q:'',st:'open',lf:'',lt:'',ef:'',et:'',s1:'',s2:'',code:'',type:''};MV25E={...MV25};render()">清除搜尋條件</button></div>
+    <div class="r"><label>最後動態時間</label>${inp('lf', '起', 132, 'date')}<span>～</span>${inp('lt', '迄', 132, 'date')}<label class="s">排序</label>${sel('s1', sortO)}</div>
+    <div class="r"><label>預定進港時間</label>${inp('ef', '起', 132, 'date')}<span>～</span>${inp('et', '迄', 132, 'date')}<label class="s">排序</label>${sel('s2', sortO)}</div></div>`;
+  const ops = v => {
+    if (ro || v.move === '已出港' || v.actualOut) return '<span class="muted small">已結案</span>';
+    if (v.move === '靠泊') return `<button class="sb25" onclick="berthPicker('${v.id}')">港內移泊</button>${v.outside ? `<button class="sb25" onclick="moveOut('${v.id}',false)">二次進港</button>` : `<button class="sb25" onclick="moveOut('${v.id}',true)">移泊港外</button>`}<button class="sb25" onclick="depart('${v.id}')">出港</button>`;
+    const i = stepIdx(v);
+    return STEPS9.map((s, j) => j < i ? '' : j === i ? `<button class="sb25 cur" disabled title="目前動態">${s}</button>` : `<button class="sb25" onclick="step25('${v.id}','${s}')">${s}</button>`).join('');
+  };
+  const rows = list.map(v => { const s = ship(v.shipId);
+    return `<tr><td><b>${esc(s.name)}</b><div class="small muted">${esc(s.type)}</div></td><td>${esc(v.code)}</td><td>${esc(v.prevPort || '')}</td><td>${esc(v.nextPort || '')}</td><td>${nextSt25(v)}${v.berthId ? `<div class="small muted">${esc(berth(v.berthId)?.name || '')}</div>` : ''}</td>
+      <td>${rocD25(lastT(v))}<br>${fmtT(lastT(v))}</td><td class="op25">${ops(v)}</td>
+      <td>${ro ? esc(v.note || '') : `<textarea id="nt25_${v.id}" rows="2">${esc(v.note || '')}</textarea>`}</td><td>${ro ? '' : `<button class="btn s" onclick="note25('${v.id}')">送出</button>`}</td></tr>`; }).join('');
+  return `<div class="title"><h2>船舶動態資料維護</h2></div>
+    <div class="bar"><div class="seg"><a class="on">動態維護</a><a onclick="MV.mode='board';render()">看板檢視</a><a onclick="MV.mode='list';render()">列表檢視</a></div><span class="muted small">依舊系統動態節點：預報 → VHF報到 → 通過3浬 → 通過1浬 → 下錨 → 起錨 → 允許進港 → 通過堤口 → 靠泊；靠泊後港內移泊、移泊港外、出港</span></div>
+    ${srch}<div class="tbl mv25"><table><tr><th style="width:110px">船舶名稱</th><th style="width:120px">航次</th><th>上一港</th><th>下一港</th><th style="width:120px">移動現況</th><th style="width:90px">最後動態時間</th><th>操作</th><th style="width:150px">備註</th><th></th></tr>
+    ${rows || '<tr><td colspan="9" class="empty">查無資料</td></tr>'}</table></div>`;
+}
+const _vmv25 = VIEWS.moving;
+VIEWS.moving = () => MV.mode === 'ctl' ? mvCtl25() : _vmv25().replace('<div class="bar"><div class="seg">', `<div class="bar"><div class="seg"><a onclick="MV.mode='ctl';render()">動態維護</a>`);
+
+// ---------- 4. 小三通進出港旅客統計報表（同舊系統） ----------
+let PR25 = { tab: 0, d: '', seg: '全部', run: null };
+const PRT25 = ['小三通進港旅客統計報表', '小三通出港旅客統計報表', '小三通旅客統計報表', '小三通旅客人數報表'];
+const route25 = p => /五通|東渡|廈門|和平/.test(p || '') ? '廈門' : /石井|泉州|晉江/.test(p || '') ? '泉州' : '其他';
+function prData25() {
+  const R = PR25.run || { d: PR25.d || ymd19(Date.now()).replace(/\//g, '-'), seg: PR25.seg };
+  const t0 = new Date(R.d + 'T00:00').getTime(), t1 = t0 + 864e5, now = Date.now();
+  let fl = (S.flights || []).filter(f => f.time >= t0 && f.time < t1);
+  if (R.seg === '上午') fl = fl.filter(f => new Date(f.time).getHours() < 12); else if (R.seg === '下午') fl = fl.filter(f => new Date(f.time).getHours() >= 12);
+  fl = fl.sort((a, b) => a.time - b.time).map(f => ({ f, n: ['停航', '取消'].includes(f.status) || f.time > now ? 0 : (+f.pax || 0), rt: route25(f.dir === '入境' ? f.from : f.to), off: ['停航', '取消'].includes(f.status) }));
+  return { R, fl };
+}
+function prRows25(tab) {
+  const { fl } = prData25(), RT = ['廈門', '泉州', '其他'];
+  if (tab < 2) { const dir = tab === 0 ? '入境' : '出境', L = fl.filter(x => x.f.dir === dir), sum = r => L.filter(x => x.rt === r).reduce((a, x) => a + x.n, 0);
+    return { head: ['船名', `${dir}時間`, `${dir}人數`], rows: L.map(x => [ship(x.f.shipId).name, fmtT(x.f.time) + (x.off ? `（${x.f.status}）` : ''), x.n]),
+      subs: RT.map(r => [`金門--${r}`, `${dir}：${sum(r)}人`]), total: `${dir}旅客總計：${L.reduce((a, x) => a + x.n, 0)}人` }; }
+  if (tab === 2) { const g = r => { const o = fl.filter(x => x.rt === r && x.f.dir === '出境'), i = fl.filter(x => x.rt === r && x.f.dir === '入境'), so = o.reduce((a, x) => a + x.n, 0), si = i.reduce((a, x) => a + x.n, 0), cap = [...o, ...i].filter(x => x.n).reduce((a, x) => a + (+x.f.cap || 0), 0); return [`金門--${r}`, o.length, so, i.length, si, so + si, pct25(so + si, cap) + '%']; };
+    const rows = RT.map(g), T = [1, 2, 3, 4, 5].map(c => rows.reduce((a, r) => a + r[c], 0)), cap = fl.filter(x => x.n).reduce((a, x) => a + (+x.f.cap || 0), 0);
+    return { head: ['航線', '出境航班數', '出境人數', '入境航班數', '入境人數', '合計人數', '載客率'], rows, total: ['合計', ...T, pct25(T[4], cap) + '%'] }; }
+  const g = groupBy(fl, x => x.f.shipId), rows = Object.entries(g).map(([sid, L]) => { const o = L.filter(x => x.f.dir === '出境').reduce((a, x) => a + x.n, 0), i = L.filter(x => x.f.dir === '入境').reduce((a, x) => a + x.n, 0); return [ship(sid).name, L.length, o, i, o + i]; }).sort((a, b) => b[4] - a[4]);
+  return { head: ['船名', '航班數', '出境人數', '入境人數', '合計人數'], rows, total: ['合計', ...[1, 2, 3, 4].map(c => rows.reduce((a, r) => a + r[c], 0))] };
+}
+function prTable25(tab) {
+  const X = prRows25(tab);
+  if (tab < 2) return `<table class="pr25"><tr><th class="ttl" colspan="3">${PRT25[tab]}</th></tr><tr>${X.head.map(h => `<th>${h}</th>`).join('')}</tr>${X.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="3">當日無航班</td></tr>'}
+    ${X.subs.map(([a, b]) => `<tr><td>${a}</td><td colspan="2">${b}</td></tr>`).join('')}<tr><td colspan="3">${X.total}</td></tr></table>`;
+  return `<table class="pr25"><tr><th class="ttl" colspan="${X.head.length}">${PRT25[tab]}</th></tr><tr>${X.head.map(h => `<th>${h}</th>`).join('')}</tr>${X.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${X.head.length}">當日無航班</td></tr>`}<tr class="tt">${X.total.map(c => `<td>${esc(c)}</td>`).join('')}</tr></table>`;
+}
+VIEWS.prpt25 = () => {
+  if (!PR25.d) PR25.d = ymd19(Date.now()).replace(/\//g, '-'); if (!PR25.run) PR25.run = { d: PR25.d, seg: PR25.seg };
+  return `<div class="title"><h2>小三通進出港旅客統計報表</h2></div>
+    <div class="pr25b"><div><label>日期：</label><input type="date" value="${PR25.d}" onchange="PR25.d=this.value"><label>時段篩選：</label><select onchange="PR25.seg=this.value">${['全部', '上午', '下午'].map(s => `<option ${PR25.seg === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <button class="btn p" onclick="PR25.run={d:PR25.d,seg:PR25.seg};render()">搜尋</button></div>
+      <div><button class="btn" onclick="prExp25()">匯出EXCEL</button><button class="btn" onclick="prPrint25()">列印</button><span class="muted small">資料日期 ${PR25.run.d.replace(/-/g, '/')}（${PR25.run.seg}）；已開航班次以票務系統實際人數計，尚未開航顯示 0</span></div></div>
+    <div class="pr25t">${PRT25.map((t, i) => `<a class="${PR25.tab === i ? 'on' : ''}" onclick="PR25.tab=${i};render()">${t}</a>`).join('')}</div>
+    <div class="pr25w">${prTable25(PR25.tab)}</div>`;
+};
+function prAoa25(tab) {
+  const X = prRows25(tab), R = PR25.run;
+  const a = [[PRT25[tab]], [`日期：${R.d.replace(/-/g, '/')}　時段：${R.seg}`], X.head, ...X.rows];
+  if (tab < 2) { X.subs.forEach(s => a.push([s[0], s[1]])); a.push([X.total]); } else a.push(X.total);
+  return a;
+}
+function prExp25() {
+  const R = PR25.run, nm = `小三通進出港旅客統計報表_${R.d}`;
+  xlsx17().then(XL => { const wb = XL.utils.book_new(); PRT25.forEach((t, i) => { const ws = XL.utils.aoa_to_sheet(prAoa25(i)); ws['!cols'] = [{ wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }]; XL.utils.book_append_sheet(wb, ws, t.slice(0, 31)); }); XL.writeFile(wb, nm + '.xlsx'); log('匯出', nm); })
+    .catch(() => downloadCSV(nm + '.csv', prAoa25(PR25.tab)));
+}
+function prPrint25() {
+  const R = PR25.run; print14(PRT25[PR25.tab], `<style>table td,table th{text-align:center}.ttl{display:none}</style>${prTable25(PR25.tab)}`, `日期：${R.d.replace(/-/g, '/')}　時段：${R.seg}`);
+}
+
+// ---------- 5. AIS 即時船位（交通部航港局 臺灣海域船舶動態資訊系統 公開資料） ----------
+const AISSNAP25 = [["HEPINGNVSHEN","413439990","","",60,118.09666,24.54373,0.0,0.0,"2026/12/16 13:45:49"],["BAO HAI HUI WU HAO","413208620","","",37,118.17552,24.53231,0.0,0.0,"2026/12/16 13:45:53"],["MINXIAYU61102","412443415","","0000000",30,118.06083,24.57117,0.1,0.0,"2026/12/16 13:41:09"],["MINXIAYU61106","412443422","","0000000",30,118.06133,24.57101,0.2,290.9,"2026/12/16 13:45:33"],["MINSHAYU71060","412446375","","0000000",30,118.05853,24.51901,0.2,0.0,"2026/12/16 13:41:08"],["JIN ZHUANG HAO","413702370","","",37,118.17655,24.53098,0.0,295.6,"2026/12/16 13:45:21"],["WAN XIN YOU 8","413227860","","BOEW4",80,118.22329,24.31909,0.2,311.5,"2026/12/16 13:44:03"],["HUA HANG 3","413692490","9456185","BOYD4",70,118.47873,24.30322,12.7,310.0,"2026/12/16 13:46:21"],["CHUAN HAI","312532000","8358166","V3MO7",70,118.11602,24.40699,0.3,174.9,"2026/12/16 13:42:41"],["QMUHH LABCEN NAV06","412123406","","BHH06",1,118.09159,24.57229,0.0,0.0,"2026/12/16 13:43:47"],["A","268268268","","1234567",0,118.10751,24.57958,0.0,303.6,"2026/12/16 13:45:54"],["LU JIANG 66","413253440","","M?&/=_J",60,118.06104,24.46366,8.1,256.4,"2026/12/16 13:46:22"],["LU JIANG 67","413253470","","D!H",60,118.06737,24.45747,0.0,48.7,"2026/12/16 13:45:58"],["RUN DE","412704040","9550462","BPNU6",70,118.52878,24.52838,0.0,41.6,"2026/12/16 13:45:27"],["GSL AFRICA","636014603","9473626","A8VG2",73,118.07827,24.51223,0.0,85.8,"2026/12/16 13:43:45"],["MINXIAYUFU30301","412444061","","0000000",30,118.09901,24.54756,0.9,104.1,"2026/12/16 13:44:40"],["MINXIAYUFU30005","412444106","","",30,118.09898,24.54722,0.0,0.0,"2026/12/16 13:44:46"],["MIN XIA MEN KE 0169","413697710","","GW(C_7:",60,118.06384,24.45998,8.0,346.7,"2026/12/16 13:46:34"],["MINXIAYU62039","412440461","","0000000",30,118.0905,24.56552,1.6,50.4,"2026/12/16 13:44:20"],["MIN LONG YU 61081","412444197","","61081",30,118.14515,24.31774,6.4,146.1,"2026/12/16 13:46:17"],["MINLONGYU09832-----","412444236","","09832",30,118.22039,24.30918,1.4,154.6,"2026/12/16 13:44:12"],["MINLONGYU63305","412444614","","",30,118.13247,24.39742,0.6,347.7,"2026/12/16 13:41:25"],["MIN LONG YU 66749","412444649","","",30,118.13867,24.33277,0.0,177.8,"2026/12/16 13:41:28"],["MINLONGYU63568","412444783","","668",30,118.08948,24.38703,9.1,334.0,"2026/12/16 13:46:17"],["MINZHANGYU60553","412444947","","",30,118.51977,24.30187,3.0,308.5,"2026/12/16 13:42:56"],["MINLONGYUYUN60926","412444962","","60926",30,118.13729,24.33288,0.1,0.1,"2026/12/16 13:46:07"],["MINLONGYU08583","412445008","9888800","1234567",30,118.07318,24.49883,0.1,0.0,"2026/12/16 13:35:02"],["HAI XIN YOU 602","413400630","","BPKU9",80,118.57333,24.30838,10.0,278.4,"2026/12/16 13:46:24"],["60773","412444304","","60773",37,118.13844,24.33218,0.2,200.0,"2026/12/16 13:45:14"],["ZHOU HAI 02","412420480","","",90,118.06577,24.48804,4.2,277.6,"2026/12/16 13:45:30"],["XIN HAI 69","413327670","","BBCR9",70,118.27557,24.34593,9.9,274.7,"2026/12/16 13:46:25"],["YONG FENG 5098","413352460","","",33,118.23542,24.53635,0.1,137.9,"2026/12/16 13:46:28"],["YU CHANG 8","412702620","","BPIP4",70,118.41079,24.41172,0.9,138.0,"2026/12/16 13:46:28"],["MINLONGYU63769","412444411","","",30,118.20047,24.47282,0.0,326.3,"2026/12/16 13:33:52"],["HONGYEGONG2HAO","412469990","","",33,118.55197,24.48234,6.0,354.5,"2026/12/16 13:46:34"],["XIN HENG YANG18","413240070","","BOHV5",70,118.22689,24.53196,0.0,360.0,"2026/12/16 13:46:08"],["MINXIAYU61031","412700033","","0000000",30,118.06739,24.56967,0.4,172.0,"2026/12/16 13:45:46"],["MINXIAYU61036","412700038","","0000000",30,118.06049,24.5713,0.1,317.1,"2026/12/16 13:42:11"],["MINXIAYU61048","412700051","","0000000",30,118.06765,24.56953,0.0,0.0,"2026/12/16 13:34:03"],["MIN XIA YU 90218","412700084","","90218",30,118.10009,24.54383,0.0,58.1,"2026/12/16 13:45:54"],["MINXIAYU71007","412700111","","0000000",30,118.05386,24.52909,0.0,0.8,"2026/12/16 13:45:26"],["MINXIAYU11203","412700167","","0000000",30,118.3419,24.57982,0.1,256.4,"2026/12/16 13:34:26"],["MINXIAYU11334","412700175","","0000000",30,118.31655,24.57991,0.0,2.5,"2026/12/16 13:40:53"],["MINXIAYU61068","412700303","","0000000",30,118.06104,24.57127,0.2,348.0,"2026/12/16 13:43:27"],["MINXIAYU61070","412700305","","0000000",30,118.06744,24.56968,0.2,0.0,"2026/12/16 13:40:03"],["MINSHAYU62007","412700388","","0000000",30,118.08188,24.56791,0.2,280.1,"2026/12/16 13:38:34"],["MINSHAYU62031","412700394","","0000000",30,118.08278,24.56675,0.0,0.0,"2026/12/16 13:43:32"],["MINSHAYU62023","412700407","","0000000",30,118.08185,24.56691,0.2,334.2,"2026/12/16 13:44:27"],["MINSHAYU62030","412700409","","0000000",30,118.08225,24.56729,0.1,39.1,"2026/12/16 13:44:44"],["MINXIAYU13076","412700446","","0000000",30,118.2339,24.53872,0.1,24.9,"2026/12/16 13:42:45"],["MINXIAYU12135","412700791","","0000000",30,118.38119,24.55606,0.2,1.5,"2026/12/16 13:39:43"],["MINSHAYU12506","412700793","","0000000",30,118.29344,24.53606,0.4,23.3,"2026/12/16 13:34:39"],["MINSHAYU12149","412700799","","0000000",30,118.38207,24.55554,0.1,204.7,"2026/12/16 13:37:44"],["MINLONGYU63089","412447747","","63089",30,118.23827,24.30197,0.3,154.4,"2026/12/16 13:43:51"],["MIN PU YU 47888","412447801","","47888",30,118.56363,24.52078,0.0,100.9,"2026/12/16 13:45:24"],["ER HANG ZHUO YUE","412448000","1044510","BPWF6",90,118.22963,24.49667,0.0,56.1,"2026/12/16 13:45:58"],["SHEN ZHOU 29","413354760","","0",70,118.48668,24.39631,8.7,241.3,"2026/12/16 13:46:31"],["HENG CHUN 1","412355680","","BHWR",70,118.07427,24.50388,0.0,104.5,"2026/12/16 13:41:59"],["HONGLONG17","412362650","","*BGV$W#",33,118.44576,24.58475,0.0,359.8,"2026/12/16 13:45:25"],["DA AN 28","413496690","","BODD7",80,118.23401,24.31394,0.1,1.0,"2026/12/16 13:43:57"],["JINFUHANG6","412475990","","BOCN3",70,118.50892,24.34377,8.8,262.9,"2026/12/16 13:46:32"],["ZHENG HE 76","413427340","","",70,118.59488,24.37525,9.1,229.8,"2026/12/16 13:46:31"],["HAO WANG DA 188","413253750","","BPFB",70,118.3144,24.53385,0.1,180.3,"2026/12/16 13:45:38"],["TAI GU SAN HAO","413700650","","SSD",60,118.07251,24.4518,0.0,222.6,"2026/12/16 13:45:59"],["MINXIAYU62038","412446074","","0000000",30,118.08212,24.5675,0.0,215.2,"2026/12/16 13:43:30"],["MINLONGWENYU65019","412446079","","",1,118.20112,24.46009,5.8,213.2,"2026/12/16 13:40:25"],["MINXIAYU71058","412446318","","",30,118.05838,24.51953,0.1,0.0,"2026/12/16 13:36:02"],["MINXIAYU63021","412446407","","0000000",30,118.07269,24.53395,0.1,307.0,"2026/12/16 13:45:22"],["MINLONGYU61855","412447217","","",30,118.11431,24.32417,1.7,98.5,"2026/12/16 13:43:47"],["DONG HAI JIU 115","413046050","9572719","BSCQ",51,118.06921,24.48572,0.0,100.3,"2026/12/16 13:44:27"],["MIN XIA MEN KE 0116","413700440","","",60,118.06797,24.45687,0.0,271.3,"2026/12/16 13:45:07"],["MINSHAYU71030","412700932","","0000000",30,118.05828,24.51932,0.3,0.0,"2026/12/16 13:41:04"],["MINSHAYU15181","412701069","","0000000",30,118.23338,24.53861,0.2,75.5,"2026/12/16 13:38:35"],["MINSHAYU17513","412701089","","0000000",30,118.18517,24.56908,1.3,343.5,"2026/12/16 13:44:35"],["XUN AN","412703970","","BVCP8",60,118.18788,24.53492,0.0,298.6,"2026/12/16 13:39:25"],["YONG HONG HAO","412704150","","BVAK6",60,118.05172,24.45057,10.7,18.0,"2026/12/16 13:45:58"],["HAI SONG HUO 0010","412705090","","",70,118.0819,24.52392,0.1,320.7,"2026/12/16 13:41:15"],["DAZHUANGJIA1-46%","413667799","","",0,118.06368,24.40774,0.2,301.3,"2026/12/16 13:45:08"],["LU JIANG YOU 8","413694840","","",60,118.07157,24.45268,0.0,125.8,"2026/12/16 13:45:55"],["NAN TAI 89","413696220","","BQAJ6",70,118.52599,24.38873,9.1,64.1,"2026/12/16 13:46:31"],["SHUN ZHOU 99","413697050","","CP",80,118.23817,24.53335,0.0,209.7,"2026/12/16 13:42:17"],["MIN XIA MEN KE 0189","413697830","","",60,118.07029,24.45038,5.2,155.6,"2026/12/16 13:37:00"],["XIA GANG GONG 06","413699770","","",33,118.07432,24.49962,0.0,17.7,"2026/12/16 13:45:05"],["LU  JIANG  8","413700010","","",60,118.0517,24.45353,7.4,11.1,"2026/12/16 13:45:54"],["CHANG FU JI TUAN","413701220","","",37,118.17576,24.53134,0.0,345.6,"2026/12/16 13:45:34"],["QIN HANG GONG 66","413241660","","BOGK2",0,118.20947,24.54446,0.0,71.5,"2026/12/16 13:45:50"],["MINXIAYU62047","412446774","","0000000",30,118.08976,24.56601,0.0,0.0,"2026/12/16 13:43:43"],["MINXIAYU62048","412446777","","0000000",30,118.08967,24.56587,0.0,0.0,"2026/12/16 13:39:15"],["YUELIGANG1HAO","412472880","","1HAO",0,118.21638,24.53943,0.0,0.0,"2026/12/16 13:46:12"],["MINXIAYUYUN72006","412444056","","0072006",30,118.10018,24.54607,0.4,0.0,"2026/12/16 13:45:53"],["XIAYUXIAO01","412444057","","0000000",30,118.09854,24.54285,0.0,0.0,"2026/12/16 13:45:25"],["MINXIAYU71011","412700756","","0000000",30,118.05894,24.51828,0.1,9.4,"2026/12/16 13:43:28"],["TIAN YU 588","413360430","","",70,118.48512,24.39557,8.1,248.7,"2026/12/16 13:45:30"],["","800022961","","",30,118.44911,24.59426,18.4,315.3,"2026/12/16 13:37:04"],["MINXIAYU62049","412446778","","0000000",30,118.08975,24.56561,0.1,314.8,"2026/12/16 13:43:32"],["MINXIAYU61121","412446787","","0000000",30,118.06027,24.57121,0.1,178.4,"2026/12/16 13:44:26"],["DA DONG FANG 39","413577390","1065291","BPOF6",80,118.25972,24.33199,0.1,254.8,"2026/12/16 13:45:35"],["ZHONGSHUNHANG969","412596086","","969",90,118.14324,24.57511,0.0,138.7,"2026/12/16 13:43:46"],["WU ZHOU HUI FENG","416003991","","BR3415",70,118.42328,24.40835,0.1,155.6,"2026/12/16 13:46:29"],["MINXIAYU15084","412700472","","0000000",30,118.23626,24.53091,3.7,156.6,"2026/12/16 13:43:46"],["MINXIAYU15118","412700475","","0000000",30,118.23375,24.53898,0.0,188.9,"2026/12/16 13:38:34"],["MINXIAYU15210","412700484","","0000000",30,118.23402,24.53858,0.0,221.5,"2026/12/16 13:37:38"],["MINXIAYU15251","412700491","","0000000",30,118.23768,24.53945,0.1,300.5,"2026/12/16 13:40:51"],["JI LONG JIAN","413527310","","C",37,118.17305,24.53938,4.7,172.6,"2026/12/16 13:46:18"],["HENG SHENG 2","413554010","135586272","",90,118.2313,24.51317,0.2,75.8,"2026/12/16 13:45:18"],["WANG CHAO 55","413561260","","",37,118.17523,24.53579,0.0,0.0,"2026/12/16 13:45:06"],["HEHONG87","413593380","","0",70,118.45007,24.58387,0.0,311.6,"2026/12/16 13:45:13"],["ZHILONG3HAOQIMAOTING","413619430","","H",90,118.21231,24.54371,0.1,260.1,"2026/12/16 13:46:13"],["XMU2025-03-92%","413622023","","",0,118.42332,24.52033,0.0,302.6,"2026/12/16 13:45:01"],["HANG GONG TONG 1601","412083530","","",170,118.22419,24.50257,0.0,360.0,"2026/12/16 13:43:40"],["OCEAN VICTORIA","357494000","9888871","3FXA8",70,118.11844,24.39576,0.1,202.2,"2026/12/16 13:46:00"],["QINHANGGONGTUO6002","413267650","","DA",52,118.2321,24.52929,0.0,188.9,"2026/12/16 13:45:41"],["MINSHAYU15176","412700822","","0000000",30,118.23419,24.53742,0.0,0.3,"2026/12/16 13:41:34"],["CHANG JIANG ZHI XIU","414351070","","BQLG9",70,118.47848,24.31455,7.8,104.0,"2026/12/16 13:46:31"],["KING RUEI LOONG","416005369","","BR3950",6,118.26267,24.4814,22.6,134.9,"2026/12/16 13:46:18"],["LU JIANG 7","413699990","","",60,118.05231,24.45259,6.9,325.3,"2026/12/16 13:45:57"],["WU YUAN WAN YI HAO","413700360","","& D2",37,118.17629,24.53175,0.0,268.6,"2026/12/16 13:46:18"],["MINXIAYU61074","412700309","","0000000",30,118.06085,24.57168,0.2,93.2,"2026/12/16 13:45:54"],["LAN ZHI YUE","413706460","","",37,118.16871,24.54828,0.0,354.5,"2026/12/16 13:45:12"],["ZHE JIA XING GONG198","413279110","","",90,118.23904,24.53647,0.0,82.0,"2026/12/16 13:44:44"],["ZHONGRUIHAI9","413452820","","",70,118.21541,24.54135,0.0,253.2,"2026/12/16 13:45:51"],["DE YI9","416006446","","8Y<8$\"B",37,118.17144,24.38768,0.7,201.3,"2026/12/16 13:46:23"],["WAN XIANG 388","413555110","","",70,118.28527,24.56062,0.0,265.9,"2026/12/16 13:44:53"],["LU JIANG HUI KE TING","412431870","","0000000",60,118.10231,24.42259,7.7,119.5,"2026/12/16 13:46:25"],["HAI  YANG 09","412592490","","",70,118.23363,24.5359,0.0,293.6,"2026/12/16 13:46:25"],["YI HANG 136","412365030","","BOC12",70,118.13185,24.55916,0.0,9.0,"2026/12/16 13:46:12"],["QI HANG DA","413236330","","",70,118.5153,24.53873,0.0,0.0,"2026/12/16 13:44:48"],["TANG XIN 5","412478290","","BPJV9",70,118.52388,24.53233,0.0,148.8,"2026/12/16 13:45:15"],["XIN SHUN 319","413539210","","B",70,118.23305,24.51083,0.0,187.0,"2026/12/16 13:45:00"],["XIN SHUN 628","413539220","","Q>DC [%",70,118.20957,24.50764,0.0,360.0,"2026/12/16 13:46:25"],["MINSHAYU13687","412700364","","0000000",30,118.18899,24.56883,0.0,0.0,"2026/12/16 13:42:31"],["TANG RONG YI HAO","413693980","","",70,118.14313,24.57511,0.0,0.0,"2026/12/16 13:43:09"],["YUAN CHANG 2","413369380","","",70,118.21653,24.53953,0.0,272.2,"2026/12/16 13:45:48"],["XINWUYUAN","413702020","9793882","BONN",60,118.18899,24.53426,0.1,205.0,"2026/12/16 13:46:34"],["MINSHAYU12112","412701045","","0000000",30,118.38223,24.55597,0.0,19.8,"2026/12/16 13:45:10"],["MINSHAYU63015","412701055","","0000000",30,118.05406,24.55513,0.1,300.5,"2026/12/16 13:43:29"],["MINXIAYU13021","412701066","","0000000",30,118.23391,24.53871,0.0,339.9,"2026/12/16 13:35:28"],["CTS-10161-15-68%","416999015","","",0,118.25996,24.42435,0.1,260.0,"2026/12/16 13:42:23"],["SITC YOKKAICHI","477190700","9638331","VRLI6",71,118.08103,24.52054,0.1,248.0,"2026/12/16 13:45:29"],["JI XIN","416004872","9119282","BP3379",70,118.07918,24.51427,0.0,5.2,"2026/12/16 13:46:11"],["NEW ORIENTAL","416005464","","BR4007",60,118.29235,24.41881,0.0,360.0,"2026/12/16 13:46:29"],["XIN KING XIANG LOONG","416005616","","BR 4092",6,118.18985,24.53372,0.0,208.1,"2026/12/16 13:46:33"],["LINBANG158","412413780","","*18TS_",53,118.22351,24.50513,0.0,0.0,"2026/12/16 13:46:25"],["HONG LONG 88","412206390","","0000000",90,118.44783,24.58547,0.0,285.7,"2026/12/16 13:45:49"],["WAN HAI 103","416016000","9596349","BIBG",71,118.07623,24.50723,0.0,233.6,"2026/12/16 13:44:13"],["861494","416019355","","861494",37,118.26716,24.41658,0.1,39.3,"2026/12/16 13:44:17"],["JIN XIN","416004527","8952443","BR3562",70,118.55683,24.51576,0.0,231.7,"2026/12/16 13:46:32"],["XIA GANG TUO 34","412411140","","BQKH7",52,118.07502,24.5069,0.3,179.7,"2026/12/16 13:42:53"],["ZHOU HAI 03","412420530","","",90,118.06143,24.49717,0.0,125.2,"2026/12/16 13:45:28"],["ZHOUHAI07","412420540","","\\",90,118.24828,24.52296,0.1,271.2,"2026/12/16 13:45:54"],["WU ZHOU CHUANG YUAN","416004998","","BR3749",70,118.42718,24.40885,0.0,246.8,"2026/12/16 13:46:25"],["YAN PING 2 HAO","412442210","","",90,118.06475,24.46768,0.0,0.0,"2026/12/16 13:45:44"],["MINSHAYU15247","412701002","","0000000",30,118.2379,24.53892,0.0,262.5,"2026/12/16 13:37:18"],["MINSHAYU15253","412701003","","0000000",30,118.24106,24.52189,6.6,347.4,"2026/12/16 13:43:35"],["MINLONGYU61162","412444977","","61162",30,118.13935,24.33542,0.0,70.9,"2026/12/16 13:46:24"],["YUEGUANGZHOUGONG8128","413274420","","",90,118.21821,24.53819,0.0,0.0,"2026/12/16 13:46:23"],["MIN XIA MEN YOU0084","413698930","","BSKE",80,118.07759,24.5102,0.0,328.1,"2026/12/16 13:46:11"],["LU  JIANG 80","413703680","","",60,118.06931,24.48368,0.0,62.2,"2026/12/16 13:42:58"],["LU JIANG 81","413703690","","M?9`2S%",60,118.06943,24.48373,0.0,333.1,"2026/12/16 13:45:37"],["MINXIAYU61112","412445571","","0000000",30,118.06579,24.56989,0.2,1.4,"2026/12/16 13:43:36"],["HUA HAI HANG 3","412075000","9666285","BQHQ6",70,118.13478,24.31225,0.1,281.9,"2026/12/16 13:46:13"],["A KEIGA","477630400","9385453","VRTQ3",70,118.07317,24.50187,0.0,118.6,"2026/12/16 13:42:54"],["MINLONGWENYU65022","412510043","","",30,118.19057,24.4567,0.3,126.1,"2026/12/16 13:42:19"],["MINLONGWENYU65030","412510045","","",30,118.19056,24.45671,0.2,170.6,"2026/12/16 13:42:00"],["MINLONGWENYU65055","412510048","","",30,118.18747,24.45301,0.0,327.1,"2026/12/16 13:43:48"],["MINLONGWENYU65078","412510051","","",48,118.18758,24.45297,0.3,80.8,"2026/12/16 13:45:22"],["YING HAI 8","413695690","","BQIB6",70,118.10843,24.37882,0.1,240.3,"2026/12/16 13:42:01"],["LE DI","413381540","","0",37,118.17188,24.56878,7.5,338.1,"2026/12/16 13:46:32"],["REN JIAN QING DAO","413699280","","BPOI8",70,118.22483,24.53282,0.0,17.0,"2026/12/16 13:45:01"],["XIAGANGTUOSHIJIUHAO","413699310","","BQHW9",52,118.56161,24.51769,0.0,73.8,"2026/12/16 13:46:08"],["KING XIA CRUISE","416165800","","BR2132",60,118.28945,24.42458,0.1,306.0,"2026/12/16 13:45:29"],["TA CHUNG","416004824","","BR3680",70,118.42918,24.4088,0.0,197.7,"2026/12/16 13:46:29"],["XIA YIN HANG 17","413698810","","0",50,118.07034,24.4539,0.3,302.1,"2026/12/16 13:43:13"],["SAN HANG TUO 4007","412704260","9722326","BSKL",52,118.22974,24.53057,0.1,231.0,"2026/12/16 13:45:17"],["861200","416016721","","861200",90,118.25854,24.42446,0.0,360.0,"2026/12/16 13:45:40"],["HAIZHONGZHOU2","413434740","","BKOB6",70,118.09977,24.38305,0.0,87.8,"2026/12/16 13:44:02"],["ZHONGGUOHAIJIAN 8022","413697240","","",90,118.065,24.46689,0.0,0.0,"2026/12/16 13:46:04"],["JIANG YOU SHANG","413703880","","",37,118.1752,24.53299,0.0,234.8,"2026/12/16 13:46:05"],["HE HONG 66","413423060","","",70,118.44446,24.58353,0.1,301.2,"2026/12/16 13:45:40"],["HEPINGXINXING","413217950","9873369","BOBK5",60,118.29035,24.41898,0.0,77.8,"2026/12/16 13:46:34"],["LVTE","413214590","","",0,118.53798,24.44118,7.0,174.0,"2026/12/16 13:46:29"],["HAI YANG 718","413554040","","",99,118.28537,24.56053,0.0,360.0,"2026/12/16 13:46:07"],["HONG YU BO 56","413554050","","",33,118.28847,24.56165,0.1,127.5,"2026/12/16 13:46:34"],["TIAN WU 9","413575810","","+J+)<_",90,118.14312,24.575,0.0,151.7,"2026/12/16 13:45:20"],["XIACHUANZHENZHU","412520580","1072074","S7IC6",89,118.06834,24.50708,0.0,342.6,"2026/12/16 13:44:28"],["HAI GONG TUO 203","413690920","","",31,118.0711,24.51092,0.0,84.5,"2026/12/16 13:45:30"],["MINXIAYU82001","412411793","","0000000",30,118.19315,24.48259,0.0,142.4,"2026/12/16 13:37:30"],["KANGNUO18","412365240","","",70,118.13127,24.56233,0.0,54.1,"2026/12/16 13:44:28"],["HAN YING SHI HAO","413291190","","",37,118.17413,24.54211,4.2,232.8,"2026/12/16 13:45:55"],["HONG SHENG 8","413701780","","BPDZ9",70,118.34628,24.36173,7.7,71.5,"2026/12/16 13:46:27"],["KING KANG NO.5","416008936","9951513","BR4631",52,118.43041,24.40908,0.0,82.8,"2026/12/16 13:46:29"],["BAN QIAN BO11HAO","413332640","","NBRO0",34,118.23164,24.5291,0.0,0.0,"2026/12/16 13:43:35"],["XIN ZHOU XING","413220690","9626596","BOCU2",70,118.08206,24.52369,0.0,53.9,"2026/12/16 13:44:48"],["MINLONGYU60262","412060262","","66666",30,118.19047,24.30232,7.7,104.2,"2026/12/16 13:46:17"],["MIN XIA MEN YOU 0081","413697960","","BPMH8",80,118.23865,24.53648,0.0,88.9,"2026/12/16 13:45:30"],["XIANGLU9","413694120","","0",60,118.07268,24.45144,0.0,180.3,"2026/12/16 13:44:31"],["LU JIANG 68","413253480","","000000",60,118.05325,24.44948,0.0,328.2,"2026/12/16 13:43:43"],["MINXIAYU13022","412472941","","0000000",30,118.23663,24.53973,0.1,0.0,"2026/12/16 13:42:53"],["RONGFAN1HAO","413548110","","NAA\\^9",37,118.17634,24.53158,0.0,351.1,"2026/12/16 13:44:03"],["965547","416014362","83886081","ABH#/",90,118.26793,24.42728,0.0,360.0,"2026/12/16 13:45:41"],["XIONG CHENG 2","413380620","","BQTE",33,118.21716,24.49589,0.0,353.1,"2026/12/16 13:46:12"],["PU DONG 3","414354000","9215921","BTJB2",70,118.13349,24.31027,0.0,117.8,"2026/12/16 13:46:23"],["JIA NUO BEI","413231170","","T",70,118.50485,24.54724,0.0,204.2,"2026/12/16 13:45:49"],["SHENGRONG8HAO","413542980","","P",0,118.21072,24.54305,0.0,202.6,"2026/12/16 13:46:28"],["QIN XIANG YUAN 02","413219820","","",37,118.16169,24.55485,0.1,356.1,"2026/12/16 13:35:02"],["TUO YUAN","413696150","","BQHF3",70,118.38334,24.36108,7.3,84.4,"2026/12/16 13:46:31"],["HAI XIN YOU 605","413453410","","BQAF2",80,118.08811,24.53899,0.0,68.9,"2026/12/16 13:43:52"],["LU JIANG ZHI XING","413698650","","",60,118.07108,24.45314,0.1,184.2,"2026/12/16 13:44:11"],["JING CHI 003","413698680","","",65,118.21826,24.53824,0.2,239.1,"2026/12/16 13:41:24"],["LUN DU 20","413694950","","",65,118.06725,24.45747,0.0,348.7,"2026/12/16 13:45:55"],["77777---5-68%","202208070","","",0,118.20012,24.473,0.0,157.2,"2026/12/16 13:46:14"],["LU JIANG YOU 7","413341710","","",60,118.06753,24.45755,0.0,241.9,"2026/12/16 13:45:40"],["GANG YI 2","413506090","","BPNJ9",70,118.29317,24.3465,9.5,270.3,"2026/12/16 13:46:26"],["DONGFANGYUANYUAN_1","413349090","","BPAB9",70,118.22316,24.53358,0.0,204.9,"2026/12/16 13:46:18"],["XIANG DENG JIAO 001","413307540","","",90,118.237,24.52464,8.8,172.1,"2026/12/16 13:46:31"],["HENG SHENG ZUAN 8","412750720","","BPYS9",90,118.22368,24.50511,0.0,360.0,"2026/12/16 13:46:30"],["YIDONGZUAN28","413773349","","",33,118.22015,24.53232,0.0,0.0,"2026/12/16 13:46:28"],["ZHONG YUN GUO JI 17","413313320","","",37,118.17621,24.53014,0.0,0.0,"2026/12/16 13:43:11"],["CTO-9259-07-06%","264700293","","",0,118.29878,24.42329,0.0,332.0,"2026/12/16 13:45:29"],["CTO-9259-10-42%","264700297","","",0,118.29881,24.42322,0.8,88.7,"2026/12/16 13:46:27"],["MINXIAYU12103","412700415","","0000000",30,118.38171,24.55598,0.2,0.0,"2026/12/16 13:46:21"],["MINSHAYU13688","412700423","","0000000",30,118.18877,24.56852,0.2,294.1,"2026/12/16 13:45:51"],["MINSHAYU12126","412700425","","0000000",30,118.38205,24.55606,0.0,150.4,"2026/12/16 13:43:54"],["MINXIAYU12401","412700433","","0000000",30,118.32974,24.51715,4.3,92.4,"2026/12/16 13:43:42"],["LINBANG168","412413730","","!$74_,",90,118.21833,24.53307,0.0,170.6,"2026/12/16 13:46:34"],["JINN SHIANQ NO.6","416009397","","",30,118.45088,24.3826,1.4,274.0,"2026/12/16 13:46:34"],["FANAO16","412704090","","BVHY8",54,118.09956,24.54618,0.0,60.6,"2026/12/16 13:43:20"],["MIN XIA SHUI 0008","413703070","","BQKP",53,118.23824,24.53339,0.0,2.9,"2026/12/16 13:44:41"],["CTO-9581-02-85%","416575757","123123123","ERROR11",0,118.40996,24.4319,0.2,308.5,"2026/12/16 13:46:25"],["WEI LE 003","413380470","2164","G,08A[%",37,118.17596,24.53066,0.0,269.4,"2026/12/16 13:41:18"],["HENG LI 628","413441320","","BOAL9",70,118.09862,24.3899,0.0,272.2,"2026/12/16 13:45:11"],["CT2-7011-4-45%","820701104","","",0,118.29867,24.42276,0.1,259.0,"2026/12/16 13:45:33"],["JI MEI YI HAO","413701540","","P",90,118.22686,24.50513,0.0,231.5,"2026/12/16 13:46:09"],["LONG DU 088","413696720","","T",69,118.11903,24.3311,5.4,249.1,"2026/12/16 13:45:57"],["HUA DA 608","413703540","","BQXR",70,118.23004,24.3069,0.1,198.0,"2026/12/16 13:44:21"],["CHANG QI 1","413325480","","BCAR",80,118.11123,24.41247,0.0,49.8,"2026/12/16 13:43:08"],["HONG LONG 28","412764310","","",0,118.44777,24.58542,0.0,105.8,"2026/12/16 13:41:02"],["ANJUN","413399110","","A?C2V0",70,118.50392,24.54948,0.0,31.3,"2026/12/16 13:46:23"],["XIA GANG TUO 10 HAO","412701260","","BVBK8",52,118.08352,24.52895,0.0,163.8,"2026/12/16 13:45:55"],["SHIYAN2","412461040","","BXMB",90,118.09938,24.54624,0.0,241.9,"2026/12/16 13:45:58"],["XIA GANG TUO 33","412411090","","BQKC4",52,118.07375,24.50113,0.0,8.4,"2026/12/16 13:45:01"],["YU LONG 2008","412362380","34932","<.8J H",90,118.2392,24.53438,0.1,156.9,"2026/12/16 13:45:48"],["HAIZHIXING588","412703980","","BPEK4",80,118.23677,24.32925,0.2,162.8,"2026/12/16 13:45:56"],["XM00-2 90%","62601002","","",0,118.20335,24.54648,0.2,9.0,"2026/12/16 13:42:49"],["LU DAO ZHI XING","413700480","","BVJY8",60,118.066,24.46024,0.1,139.1,"2026/12/16 13:43:33"],["ZHOUAN2","413397220","","0",33,118.28579,24.56208,0.0,143.8,"2026/12/16 13:46:30"],["YUEZHONGSHANGONG6006","413225910","","M#.",33,118.27987,24.55803,0.0,338.4,"2026/12/16 13:45:59"],["LHA TI NO.1","416010515","","",30,118.25843,24.4237,0.1,276.1,"2026/12/16 13:42:09"],["LU SHAN 6 HAO","412590860","","",37,118.18859,24.54414,1.1,77.9,"2026/12/16 13:46:09"],["ZHAN XING 001","412414430","","",90,118.22693,24.50511,0.0,133.7,"2026/12/16 13:45:56"],["HAI XUN08616","413292950","","BOSO2",55,118.56395,24.52269,0.1,222.4,"2026/12/16 13:42:25"],["SHUN YI 06","413244570","","",37,118.18376,24.53478,0.0,139.0,"2026/12/16 13:44:39"],["SHUN YI 18","413244590","","BA",37,118.17453,24.5354,5.1,277.0,"2026/12/16 13:46:30"],["ZHONGHAIYOU 169","413278650","","SSD",130,118.23839,24.53664,0.0,146.9,"2026/12/16 13:44:38"],["SHENGBAOLIYIHAO","413518220","","",37,118.1765,24.53171,0.0,0.0,"2026/12/16 13:46:25"],["QI SHUN 678","413366790","","0000678",70,118.09038,24.39813,0.1,299.2,"2026/12/16 13:41:04"],["77026-2-99%","107702602","","",0,118.1661,24.34838,0.0,0.0,"2026/12/16 13:46:15"],["77026-3-99%","107702603","","",0,118.17046,24.34495,0.0,270.0,"2026/12/16 13:45:37"],["WEN SHING","416011154","","OCW\"%",30,118.25911,24.42294,10.5,16.2,"2026/12/16 13:41:33"],["63865-9-57%","414750400","","",0,118.09217,24.41766,7.5,267.0,"2026/12/16 13:43:39"],["63865-11-33%","414750402","","",0,118.09023,24.41748,7.3,270.8,"2026/12/16 13:44:37"],["HONG CHENG YUN 168","413706190","","",70,118.21518,24.54156,0.0,360.0,"2026/12/16 13:44:11"],["CTS-10161-3-50%","416999003","","",0,118.25986,24.42417,0.4,254.0,"2026/12/16 13:35:20"],["BAO DE 8120","413275210","9940916","BOOQ3",80,118.20247,24.35518,11.8,92.3,"2026/12/16 13:46:23"],["NORSE OZUKUMA","352005683","1035985","3E8903",70,118.05031,24.41266,0.0,66.3,"2026/12/16 13:44:38"],["RUIXIANG19","412418880","","19",90,118.21356,24.53738,0.0,223.1,"2026/12/16 13:46:18"],["ZHILONG3HAO","413276360","","B8F0",33,118.21212,24.54377,0.0,0.0,"2026/12/16 13:43:57"],["CHINACOASTGUARD14533","413875311","","14533",55,118.0714,24.51078,0.0,23.5,"2026/12/16 13:46:13"],["CHINACOASTGUARD14518","413875314","14518","HAIJING",55,118.08032,24.41415,7.9,129.6,"2026/12/16 13:46:28"],["CHINACOASTGUARD14527","413875318","","14527",37,118.50409,24.54931,0.1,172.4,"2026/12/16 13:46:29"],["HE HONG 67","413416930","","",33,118.56109,24.52329,0.0,0.0,"2026/12/16 13:37:29"],["SHUNXIANG779","200000000","","PP 7644",37,118.21046,24.50603,0.0,255.4,"2026/12/16 13:46:22"],["SHUN YUAN ZHI XING","413560730","","BPJS9",70,118.23988,24.30932,0.7,156.6,"2026/12/16 13:42:39"],["XIN SI HAI 16","413698460","","BVHV8",80,118.0994,24.54628,0.0,148.5,"2026/12/16 13:45:21"],["MIN XIA MEN KE  0088","413692450","","Q9R/Z2?",60,118.06816,24.45663,0.0,334.6,"2026/12/16 13:44:49"],["HU PO","413008000","1092878","BQPF2",70,118.33856,24.32645,11.2,100.9,"2026/12/16 13:46:31"],["TONG QU 27","413586440","","",70,118.24807,24.33022,0.0,153.6,"2026/12/16 13:45:30"],["XIANGRUNYUNERHAO","413546460","","NA.8[\"/",37,118.17517,24.53212,0.0,0.0,"2026/12/16 13:45:14"],["XIA HUAN TUO 1 HAO","412701180","","BPM13",52,118.56159,24.51783,0.0,150.0,"2026/12/16 13:41:40"],["LING ZHOU 603","413571070","","BPLE9",40,118.23896,24.53301,0.0,14.2,"2026/12/16 13:46:29"],["HAISHUNAN9","413707510","","0",60,118.06504,24.46394,0.0,360.0,"2026/12/16 13:44:15"],["MIN HAI XING","413707540","","^^L02#?",37,118.17629,24.53149,0.0,100.0,"2026/12/16 13:46:25"],["HUA YI RUI FU","413707780","","",37,118.17388,24.54359,6.6,219.1,"2026/12/16 13:46:05"],["RONGFAN2HAO","413548730","","",37,118.17645,24.53148,2.0,161.3,"2026/12/16 13:39:45"],["XIANGBOSHENG1","413255180","","CD",90,118.22503,24.51049,0.2,348.2,"2026/12/16 13:46:26"],["WHITE DRAGON","563144500","9412816","9V7211",79,118.07557,24.50652,0.2,95.6,"2026/12/16 13:46:07"],["ZHUMENG YUAN HANG 55","413538550","","",37,118.1765,24.53178,0.0,158.6,"2026/12/16 13:44:18"],["ZHUMENG YUAN HANG 99","413538790","","",37,118.19472,24.54344,7.0,179.5,"2026/12/16 13:43:27"],["DENG TONG 568","413361680","","0",33,118.10192,24.39089,0.1,360.0,"2026/12/16 13:44:58"],["MINGYANGTUOHAIYIHAO","413560970","","",37,118.17438,24.53524,0.5,283.8,"2026/12/16 13:45:54"],["JIN FENG BA","416010874","","",30,118.29738,24.38683,2.9,90.9,"2026/12/16 13:43:10"],["XIN MENG 13","413335290","","AAFB8",37,118.17627,24.53232,2.2,116.0,"2026/12/16 13:46:21"],["LING HAI JUN 8006","413544450","","",33,118.11915,24.32115,0.0,230.6,"2026/12/16 13:46:34"],["CHANG HANG JIA HAI","413615350","","BPZA3",70,118.22877,24.53105,0.0,35.0,"2026/12/16 13:44:38"],["XIN HENG YANG 27","412703880","","BPWQ4",70,118.23137,24.34809,9.1,107.7,"2026/12/16 13:46:32"],["HAIDIANYUANZHINENG1","413242440","","00000",0,118.09898,24.54689,0.2,166.2,"2026/12/16 13:45:25"],["-00869-04-02%","8690004","","",0,118.42786,24.49318,0.2,176.0,"2026/12/16 13:44:44"],["HONGSHUNSHENG","413249870","","",70,118.10557,24.38502,0.0,221.5,"2026/12/16 13:43:48"],["CHINACOASTGUARD2102","413875052","9351878","ZGHJ",90,118.05357,24.42369,0.1,353.5,"2026/12/16 13:46:14"],["YING HAI 28","413613990","","BQAR4",70,118.05559,24.42778,7.3,117.0,"2026/12/16 13:46:27"],["ZHONG GU GUI YANG","414850000","9933872","BPLY3",74,118.0804,24.51881,0.0,334.4,"2026/12/16 13:43:41"],["BAETANNTIANLONG NO.1","416011643","","",30,118.25943,24.42414,0.0,360.0,"2026/12/16 13:44:19"],["LANG JIU QUAN","413567720","","",37,118.17544,24.54378,17.8,222.4,"2026/12/16 13:46:23"],["JIN HER LIH NO.1","416010884","","PA",30,118.26523,24.41728,0.1,360.0,"2026/12/16 13:44:58"],["HONG SHU LIN 1 HAO","413563870","690291","5$8K2L",37,118.18975,24.54322,4.2,319.2,"2026/12/16 13:46:00"],["JI PENG","413564130","","",37,118.17624,24.54386,3.5,237.9,"2026/12/16 13:43:58"],["JIN DER","416011942","","",30,118.40952,24.43091,0.1,0.0,"2026/12/16 13:45:01"],["HWANG JIN LONG","416011954","","",30,118.47256,24.44743,0.1,0.0,"2026/12/16 13:46:16"],["YING HAI666","412361620","","0",70,118.06276,24.4994,0.0,58.2,"2026/12/16 13:44:48"],["CHENG GONG YOU BAHAO","412458260","","",60,118.07283,24.45145,0.0,13.2,"2026/12/16 13:45:20"],["","972990095","","",0,118.08332,24.57868,0.4,116.4,"2026/12/16 13:45:57"],["CHANG JING 11","413286940","9909144","BORF2",33,118.27053,24.33947,10.7,102.4,"2026/12/16 13:46:25"],["MINXIAYUYUN72002","412444092","","",30,118.10017,24.54607,0.0,0.0,"2026/12/16 13:45:20"],["HE HAI JIA ZE","413541760","","BQNQ7",70,118.57707,24.43067,8.1,58.2,"2026/12/16 13:46:21"],["66636-1-93%","234411344","","",0,118.14065,24.32792,0.0,49.8,"2026/12/16 13:42:27"],["XIANGBOSHENG5","413344920","","BOYT5",90,118.21937,24.53598,0.0,18.4,"2026/12/16 13:46:13"],["XIANGBOSHENG7","413344930","","BOYT6",90,118.22962,24.51194,0.0,344.3,"2026/12/16 13:45:48"],["SHUN YI 05","413698830","","BOKG3",60,118.07243,24.4517,0.0,284.8,"2026/12/16 13:45:58"],["XIN JIE AN","413255580","9916355","BOMG3",60,118.23972,24.51089,15.4,329.0,"2026/12/16 13:46:28"],["CHINACOASTGUARD14531","413875308","","14531",55,118.12417,24.39488,2.1,304.7,"2026/12/16 13:45:16"],["CHINACOASTGUARD14530","413875309","1","1",55,118.21263,24.49308,0.0,122.9,"2026/12/16 13:46:04"],["MIN XIA MEN)KE 0168","413696510","","I",60,118.06161,24.46805,6.4,165.9,"2026/12/16 13:45:48"],["XIANGBOSHENG9","413255160","","C",90,118.21813,24.53327,0.1,253.4,"2026/12/16 13:46:17"],["XIA GANG TUO 30","413545920","","BPIQ3",52,118.07494,24.50595,0.1,132.4,"2026/12/16 13:45:10"],["LU  JIANG 82","413704440","","",60,118.06924,24.48419,0.0,104.3,"2026/12/16 13:45:58"],["BAO HAI HUI SHI HAO","413582370","","",37,118.17616,24.53252,0.0,0.0,"2026/12/16 13:46:11"],["YA NUO 45","413379140","","M?AC=&:",37,118.17181,24.56671,0.0,21.0,"2026/12/16 13:45:04"],["HAIJIAOTUO 9","413319510","","YYYY",52,118.23799,24.53698,0.0,296.4,"2026/12/16 13:46:25"],["JIA MENG","413217240","","",37,118.17495,24.5439,5.7,227.0,"2026/12/16 13:44:21"],["CTS-10060-W-80%","416917003","","",0,118.29854,24.42425,0.0,298.0,"2026/12/16 13:46:15"],["861421","416017103","","861421",90,118.26692,24.41688,0.3,360.0,"2026/12/16 13:42:37"],["YU JIAN 77","413622990","","0",60,118.07057,24.45371,0.0,288.3,"2026/12/16 13:45:53"],["BA FANG","413694640","","BPLW5",60,118.29067,24.41873,0.1,254.4,"2026/12/16 13:46:26"],["LING ZHOU 605","413571080","","",40,118.23901,24.53308,0.0,25.2,"2026/12/16 13:45:52"],["DONGFANGCHUN1HAO","413571190","","",37,118.18108,24.54522,5.9,272.4,"2026/12/16 13:46:10"],["SAN HANG NIBO 1003","412043550","","BSKN",90,118.22968,24.53074,0.3,360.0,"2026/12/16 13:46:29"],["FUDINGYU-2-NAN-99%","805236507","","",0,118.17003,24.39697,0.0,0.0,"2026/12/16 13:43:58"],["HONG LONG 9","413612380","","",90,118.44756,24.58533,0.1,95.0,"2026/12/16 13:45:18"],["865---06-78%","306386503","","",0,118.08851,24.41747,8.1,269.3,"2026/12/16 13:45:42"],["CTS-9255","416012889","","FCGK##\"",30,118.29881,24.42328,0.0,0.0,"2026/12/16 13:46:34"],["CTR-KM0020","416069846","","",30,118.2585,24.42407,0.1,0.0,"2026/12/16 13:46:27"],["YU  HANG  QI ZHONG09","413351340","","BOSA8",90,118.22453,24.50999,0.0,73.5,"2026/12/16 13:46:25"],["MINLONGYU63865","412444218","","",30,118.08618,24.4174,7.0,270.3,"2026/12/16 13:46:27"],["MINLONGYU61072","412444358","","61072",30,118.19369,24.30225,7.6,115.1,"2026/12/16 13:45:19"],["MIN LONG YU08987","412444839","","0",30,118.06224,24.41841,7.5,278.8,"2026/12/16 13:45:45"],["YIDONGZUAN29","413803021","","",90,118.21812,24.53691,0.0,0.0,"2026/12/16 13:45:44"],["XING DONG 18","412444880","","BQKP4",70,118.4037,24.41111,0.4,221.0,"2026/12/16 13:43:32"],["CTS-10161-J-81%","4133838","","",0,118.25982,24.42443,0.1,88.1,"2026/12/16 13:45:16"],["CTS-10060-H-73%","416917017","","",0,118.47212,24.44716,0.0,207.3,"2026/12/16 13:45:38"],["ZYHY ZHI XING","413606120","1025045","BPXB6",60,118.06972,24.49037,0.0,360.0,"2026/12/16 13:46:20"],["AN SHUN NO.8","416016123","","",30,118.26511,24.41731,0.2,0.0,"2026/12/16 13:45:05"],["CT09259-3-70%","413310455","","",0,118.29882,24.4233,0.0,2.8,"2026/12/16 13:45:11"],["CT09259-6-64%","413310458","10358","G[879(6",0,118.2989,24.42329,0.1,85.6,"2026/12/16 13:45:49"],["CT09259-8-31%","413310460","","",0,118.29887,24.42327,0.1,121.8,"2026/12/16 13:45:42"],["HAI JU XIAN 2","413564470","8388610","1",37,118.17661,24.53085,0.0,160.8,"2026/12/16 13:41:15"],["77777---6-61%","202511042","","",0,118.20055,24.47274,0.2,127.2,"2026/12/16 13:44:38"],["77777---10-72%","202511043","","",0,118.20045,24.47276,0.0,338.2,"2026/12/16 13:45:55"],["860719","416016163","","860719",90,118.25931,24.42372,0.1,360.0,"2026/12/16 13:36:21"],["861265","416016175","","861265",90,118.26318,24.42591,1.2,39.9,"2026/12/16 13:46:07"],["861335","416016183","","861335",90,118.26307,24.42584,0.0,360.0,"2026/12/16 13:45:03"],["HII(XUN*1","413045130","","BTTD",55,118.07571,24.50018,0.0,88.5,"2026/12/16 13:42:16"],["MINGYITONG888","413306890","","BOTV3",70,118.20207,24.52775,0.0,140.0,"2026/12/16 13:46:20"],["GUO HUA HAI","412677660","1154494","BQQF3",0,118.06811,24.50728,0.0,42.7,"2026/12/16 13:41:34"],["77777---9-74%","202512016","","",0,118.20166,24.4727,1.5,96.3,"2026/12/16 13:41:34"],["HENG FA 89","413299080","","BOTU3",70,118.20632,24.52416,0.0,146.5,"2026/12/16 13:45:31"],["HENGFA88","413299110","","BOTU4",70,118.20572,24.52426,0.0,309.5,"2026/12/16 13:46:02"],["MINHUIYU01517-14-97%","108031319","","",0,118.08789,24.41744,6.9,266.0,"2026/12/16 13:45:43"],["HAI SHUN DA TUO 1","412379180","","BPIJ5",52,118.2226,24.53388,0.0,54.1,"2026/12/16 13:44:00"],["8989---2-40%","202511222","","",0,118.2432,24.37768,0.0,157.5,"2026/12/16 13:45:53"],["8989---4-78%","202511224","","",0,118.23359,24.37215,0.0,0.0,"2026/12/16 13:46:30"],["3939---4-60%","202509307","","",0,118.23898,24.37041,0.0,201.3,"2026/12/16 13:46:18"],["3939--5-99%","202509310","","",0,118.23517,24.3973,0.0,235.9,"2026/12/16 13:46:01"],["3939---6-83%","202509311","","",0,118.2307,24.37533,0.1,112.5,"2026/12/16 13:46:17"],["3939--6-56%","202509312","","",0,118.23747,24.37916,0.0,35.1,"2026/12/16 13:46:30"],["MIN LONG YU 61891","412444144","","61891",30,118.11374,24.32373,0.0,338.8,"2026/12/16 13:44:10"],["COSCO FORTUNE","563277300","9472127","9VMX7",70,118.17263,24.3371,13.2,135.9,"2026/12/16 13:46:31"],["CTS9792-7-99%","900979207","","",0,118.29874,24.42288,0.0,351.0,"2026/12/16 13:44:58"],["XIN HAI 999","413624310","","A0-0",90,118.33198,24.52915,0.0,91.5,"2026/12/16 13:44:02"],["8989---7-58%","202511227","","",0,118.23448,24.38286,0.1,136.2,"2026/12/16 13:46:30"],["3939---4-78%","202511304","","",0,118.22942,24.39027,0.0,90.0,"2026/12/16 13:46:19"],["XIN HUA DA 18","413570270","","18",70,118.08678,24.40218,0.0,89.5,"2026/12/16 13:45:45"],["YU DIAN LEI YAN 6","413575190","","+T D&",37,118.17621,24.53224,0.0,81.3,"2026/12/16 13:46:18"],["HENGSHENG999","413703420","","BQMD",99,118.21809,24.53317,0.0,237.6,"2026/12/16 13:45:53"],["XIN HAI TUN 2","413378330","","BSIB9",38,118.21522,24.53518,0.7,216.7,"2026/12/16 13:46:20"],["ZHOUHAI12","412420560","","",90,118.21212,24.54361,0.0,30.0,"2026/12/16 13:45:34"],["77777---11-66%","202503002","","",0,118.20055,24.4728,0.1,17.6,"2026/12/16 13:46:28"],["77777---13-68%","202503003","","",0,118.20064,24.47276,0.0,259.6,"2026/12/16 13:46:16"],["HAO WANG DA 988","413274620","","T4\\C  ?",70,118.25448,24.52201,4.7,352.1,"2026/12/16 13:46:27"],["HAO WANG DA 688","413544830","","PH",70,118.22439,24.50983,0.0,0.0,"2026/12/16 13:46:25"],["CTS-10161-T-13%","123095643","","",0,118.25984,24.42434,0.0,281.3,"2026/12/16 13:45:57"],["YI HANG JUN 108","413360960","1140194","BOKY5",33,118.21783,24.50043,0.0,360.0,"2026/12/16 13:46:27"],["CT09259-04-60%","413900235","","",0,118.29881,24.4233,0.0,288.2,"2026/12/16 13:44:46"],["CT09259-08-94%","413900239","","",0,118.29836,24.42365,0.2,275.1,"2026/12/16 13:45:14"],["CT09259-09-48%","413900240","","",0,118.29881,24.42333,0.0,18.8,"2026/12/16 13:44:33"],["DONG SHAN 29","412204970","","BQBZ4",70,118.28964,24.35912,9.2,259.0,"2026/12/16 13:46:32"],["CTO-9349-A02-99%","123099128","","",0,118.45081,24.38263,1.1,259.9,"2026/12/16 13:46:29"],["88888-12-56%","908888112","","",0,118.19923,24.45737,3.9,212.0,"2026/12/16 13:42:09"],["88888-13-30%","908888113","","",0,118.19869,24.45655,4.9,210.0,"2026/12/16 13:43:05"],["77777---4-81%","202608063","","",0,118.20061,24.47272,0.0,249.8,"2026/12/16 13:44:29"],["YU DIAN LEI YAN 3","413575220","","",37,118.17219,24.56704,0.0,33.5,"2026/12/16 13:45:17"],["LAN SU ER SHI BA HAO","413594870","","",37,118.17445,24.53578,0.0,294.4,"2026/12/16 13:42:20"],["LAN SU ER SHI QI HAO","413594880","","",37,118.17532,24.5358,0.0,269.1,"2026/12/16 13:41:09"],["MIMI","620800521","9284491","D6A4521",72,118.097,24.36039,0.0,220.6,"2026/12/16 13:44:48"],["861472","416018908","","861472",90,118.29724,24.42015,0.0,360.0,"2026/12/16 13:44:12"],["HAI DA 869","413603160","","BPWC7",80,118.06933,24.49924,7.7,195.7,"2026/12/16 13:46:13"],["62881-86%","202608057","","",0,118.11665,24.32464,0.0,150.3,"2026/12/16 13:45:23"],["77777---3-70%","202610040","","",0,118.20028,24.47276,0.5,262.1,"2026/12/16 13:37:37"],["CALLAO BRIDGE","538012960","9451496","V7B3554",71,118.07759,24.50996,0.0,178.5,"2026/12/16 13:45:27"],["WPS B","538013190","9513206","V7B3857",79,118.10437,24.41267,0.0,257.0,"2026/12/16 13:44:23"],["HANTANG1HAO","413616920","","BPZI4",70,118.06211,24.50142,0.0,174.8,"2026/12/16 13:43:48"],["ZHONGGUOHUANJIANMIN1","413617090","","BQHJ2",55,118.18604,24.53586,0.0,138.0,"2026/12/16 13:43:47"],["QINGCHUNFEIYANG","413513980","","A",37,118.17564,24.53208,0.0,185.0,"2026/12/16 13:46:05"],["JMUHH LABCEN NAV03","412123403","","BHH03",70,118.09143,24.57229,0.0,197.9,"2026/12/16 13:46:16"],["CTS-10161-E-90%","4133844","","",0,118.26006,24.42451,0.1,39.0,"2026/12/16 13:46:09"],["CTS-10161-F-93%","4133848","","",0,118.2599,24.42431,0.0,269.3,"2026/12/16 13:43:32"],["861349","416016743","","861349",90,118.26269,24.41707,0.3,360.0,"2026/12/16 13:45:09"],["861387","416016752","","861387",90,118.26383,24.41548,4.0,329.9,"2026/12/16 13:46:10"],["MIN HUA 16","412073090","1125338","BPNA3",70,118.22325,24.32698,0.6,343.8,"2026/12/16 13:44:36"],["860127","416016693","","O",90,118.29779,24.4217,0.0,360.0,"2026/12/16 13:42:29"],["860137","416016695","","",90,118.26727,24.4165,0.1,360.0,"2026/12/16 13:44:17"],["860424","416016706","","860424",90,118.29753,24.42014,0.0,360.0,"2026/12/16 13:45:58"],["99988-61-84%","263703307","","",0,118.22011,24.34558,0.6,308.4,"2026/12/16 13:44:28"],["99988-62-68%","263703308","","",0,118.22029,24.34575,0.4,303.4,"2026/12/16 13:45:51"],["HANG AN HONG","413382310","","BPAD3",70,118.53428,24.52585,0.0,202.4,"2026/12/16 13:44:18"],["MIN  YOU 305","413326250","","BPXB4",80,118.08784,24.53728,0.0,135.3,"2026/12/16 13:45:51"]];
+const AISURL25 = 'https://mpbais.motcmpb.gov.tw/aismpb/tools/geojsonais.ashx';
+const AISBOX25 = [118.05, 24.30, 118.60, 24.60];
+let AIS25 = { on: false, data: null, at: 0, src: '', err: '', busy: false, timer: null, layer: null };
+const aisCat25 = t => { t = +t || 0; if (t >= 60 && t <= 69) return ['客輪', '#1d4ed8']; if (t >= 70 && t <= 79) return ['貨輪', '#15803d']; if (t >= 80 && t <= 89) return ['油輪', '#b91c1c']; if (t === 30) return ['漁船', '#c2410c'];
+  if (t >= 40 && t <= 49) return ['高速船', '#a16207']; if (t === 31 || t === 32 || t === 52 || (t >= 50 && t <= 59)) return ['引水／拖船／公務船', '#7c3aed']; if (t === 36 || t === 37) return ['帆船／遊艇', '#be185d']; return ['其他', '#475569']; };
+const aisNorm25 = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function aisMine25(p) { const n = aisNorm25(p[0]); if (!n) return null; return S.ships.find(s => s.nameEn && aisNorm25(s.nameEn) === n) || null; }
+function aisLoad25(force) {
+  if (AIS25.busy) return Promise.resolve(AIS25.data);
+  if (!force && AIS25.data && AIS25.src === 'live' && Date.now() - AIS25.at < 170e3) return Promise.resolve(AIS25.data);
+  AIS25.busy = true;
+  return fetch(AISURL25, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))).then(j => {
+    if (!(j.features || []).length) throw new Error('航港局 AIS 目前只限其網站顯示，尚未開放其他系統介接');
+    const B = AISBOX25; AIS25.data = (j.features || []).map(f => f.properties).filter(p => p.Longitude >= B[0] && p.Longitude <= B[2] && p.Latitude >= B[1] && p.Latitude <= B[3])
+      .map(p => [String(p.ShipName || '').trim(), p.MMSI, ['0', '-1'].includes(String(p.IMO_Number)) ? '' : String(p.IMO_Number || '').trim(), String(p.Call_Sign || '').trim(), p.Ship_and_Cargo_Type, +p.Longitude, +p.Latitude, p.SOG, p.COG, p.Record_Time]);
+    AIS25.at = Date.now(); AIS25.src = 'live'; AIS25.err = ''; return AIS25.data;
+  }).catch(e => { AIS25.err = /介接/.test(e.message || '') ? e.message : '無法連線航港局 AIS（' + (e.message || e) + '）'; if (!AIS25.data) { AIS25.data = AISSNAP25; AIS25.src = 'snap'; AIS25.at = Date.now(); } return AIS25.data; })
+    .finally(() => { AIS25.busy = false; });
+}
+function aisDraw25() {
+  const m = typeof LMAP !== 'undefined' ? LMAP : null; if (AIS25.layer) { try { AIS25.layer.remove(); } catch (e) {} AIS25.layer = null; }
+  if (!AIS25.on || !m || !m.getCenter || !window.L || !AIS25.data) return aisBar25();
+  const c = m.getCenter(); if (Math.abs(c.lat - 24.4) > 1 || Math.abs(c.lng - 118.3) > 1) return aisBar25();
+  const g = AIS25.layer = L.layerGroup().addTo(m);
+  AIS25.data.forEach(p => {
+    const [cat, col] = aisCat25(p[4]), mine = aisMine25(p), mv = (+p[7] || 0) >= 0.5;
+    const ic = L.divIcon({ className: 'ais25', html: `<i class="${mv ? 'mv' : 'st'}${mine ? ' me' : ''}" style="--c:${col};transform:rotate(${mv ? +p[8] || 0 : 0}deg)"></i>${mine ? `<b>${esc(mine.name)}</b>` : ''}`, iconSize: [16, 16], iconAnchor: [8, 8] });
+    L.marker([p[6], p[5]], { icon: ic, zIndexOffset: mine ? 800 : 0 }).bindPopup(`<div class="aisp25"><b>${esc(p[0] || '（未提供船名）')}</b>${mine ? `<div class="me">本系統船舶：${esc(mine.name)}（${esc(mine.type)}）</div>` : ''}
+      <table><tr><td>MMSI</td><td>${esc(p[1])}</td></tr>${p[2] ? `<tr><td>IMO</td><td>${esc(p[2])}</td></tr>` : ''}${p[3] ? `<tr><td>呼號</td><td>${esc(p[3])}</td></tr>` : ''}<tr><td>船種</td><td>${cat}（${p[4]}）</td></tr>
+      <tr><td>航速</td><td>${(+p[7] || 0).toFixed(1)} 節</td></tr><tr><td>航向</td><td>${(+p[8] || 0).toFixed(0)}°</td></tr><tr><td>位置</td><td>${(+p[6]).toFixed(4)}, ${(+p[5]).toFixed(4)}</td></tr><tr><td>資料時間</td><td>${esc(p[9])}</td></tr></table></div>`).addTo(g);
+  });
+  aisBar25();
+}
+function aisBar25() {
+  const el = document.getElementById('ais25bar'); if (!el) return;
+  if (!AIS25.on) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  const n = (AIS25.data || []).length, me = (AIS25.data || []).filter(aisMine25).length;
+  el.style.display = '';
+  el.innerHTML = AIS25.busy && !AIS25.data ? '讀取航港局 AIS 中…' : `<b>AIS 船位</b>　金門周邊 ${n} 艘${me ? `（本系統船舶 ${me} 艘，黃色標示）` : ''}｜${AIS25.src === 'snap' ? `<span class="bad25">航港局尚未開放介接，目前為 115/12/16 13:46 範例資料</span>` : `更新 ${fmtT(AIS25.at)}，每 3 分鐘自動更新`}｜來源：航港局
+    <span class="lg25">${[['客輪', '#1d4ed8'], ['貨輪', '#15803d'], ['油輪', '#b91c1c'], ['漁船', '#c2410c'], ['其他', '#475569']].map(([t, c]) => `<i style="--c:${c}"></i>${t}`).join('')}</span>`;
+}
+function aisToggle25() {
+  AIS25.on = !AIS25.on; clearInterval(AIS25.timer);
+  if (AIS25.on) { AIS25.timer = setInterval(() => { if (!AIS25.on || VIEW !== 'map') return; aisLoad25(true).then(aisDraw25); }, 180e3); aisBar25(); aisLoad25().then(() => { const m = typeof LMAP !== 'undefined' ? LMAP : null; if (m && m.fitBounds) try { m.fitBounds([[24.36, 118.20], [24.50, 118.48]]); } catch (e) {} aisDraw25(); if (AIS25.src === 'snap') toast('航港局 AIS 尚未開放介接，先顯示 12/16 範例資料'); }); }
+  else aisDraw25();
+  const b = document.getElementById('ais25btn'); if (b) b.classList.toggle('on', AIS25.on);
+}
+const _vmap25 = VIEWS.map;
+VIEWS.map = () => {
+  let h = _vmap25();
+  if (opsTab21() === 'ops') h = h.replace(/(<div class="sp"><\/div>)/, `$1<button id="ais25btn" class="btn ${AIS25.on ? 'on' : ''}" onclick="aisToggle25()" title="顯示金門周邊 AIS 即時船位（航港局公開資料）">📡 AIS 船位</button>`) + '<div id="ais25bar" class="ais25bar" style="display:none"></div>';
+  return h;
+};
+const _am25 = AFTER.map;
+AFTER.map = function () { const r = _am25 && _am25.apply(this, arguments); if (AIS25.on) { setTimeout(() => { aisLoad25().then(aisDraw25); }, 60); } return r; };
+
+// ---------- 6. 選單：移除「大小金交通船」、加入舊版旅客報表 ----------
+(() => {
+  const g = NAV14.find(x => x[0] === '旅客航班'); if (g) { g[1] = g[1].filter(i => i[0] !== 'ferry'); if (!g[1].find(i => i[0] === 'prpt25')) g[1].push(['prpt25', '小三通旅客報表']); }
+  const k = PUB14.findIndex(p => p[0] === 'pferry'); if (k >= 0) PUB14.splice(k, 1);
+  Object.assign(VM, { prpt25: 'M03' }); PERM.prpt25 = { includes: () => can14('prpt25') }; Object.assign(NAVX19, { prpt25: '小三通旅客報表' });
+  Object.keys(FAVDEF19 || {}).forEach(r => { FAVDEF19[r] = FAVDEF19[r].filter(v => v !== 'ferry'); });
+})();
+
+// ---------- 7. 每次畫面更新前補齊出港審核 ----------
+// 展示資料：在港、移民署還沒檢查的船，出港改回待審核（只做一次）
+function mig25() {
+  AC15 = null; let n = 0;
+  S.voyages.filter(v => v.move === '靠泊' && !v.actualOut && v.status === '通過').sort((a, b) => a.outTime - b.outTime).forEach(v => {
+    const o = outA15(v.id); if (n >= 3 || !o || o.status !== '通過' || o.chg || o.checked) return; o.status = '待審'; delete o.reviewer; delete o.reviewed; n++; });
+  AC15 = null;
+}
+const _rd25 = render;
+render = function () { try { if (S.apps) { let ch = ensurePairs25(); if (!S.v25) { mig25(); S.v25 = true; ch = 1; } if (ch) save(); } } catch (e) { console.warn(e); } return _rd25.apply(this, arguments); };
+
+
+/* ===================== V26：115/12/17 回饋（常用功能列可隱藏、統計報表同舊系統＋總表另開、登入公告、港口下拉、進出港時間接續） ===================== */
+
+// ---------- 1. 上方常用功能列：預設隱藏，使用者自己決定要不要顯示 ----------
+const favOn26 = () => !!((S.favOn26 || {})[me().id]);
+function favTog26() {
+  S.favOn26 = S.favOn26 || {}; S.favOn26[me().id] = !favOn26(); save(); render();
+  toast(favOn26() ? '已顯示常用功能列' : '已隱藏常用功能列（右上角「常用功能」可再打開）', 'ok');
+}
+const _fb26 = favBar19;
+favBar19 = function () {
+  if (!favOn26()) return '';
+  return _fb26().replace('<a class="set" onclick="favSet19()">自訂</a>', '<span class="set26"><a class="set" onclick="favSet19()">自訂</a><a class="set" onclick="favTog26()" title="隱藏常用功能列" aria-label="隱藏常用功能列">✕</a></span>');
+};
+
+// ---------- 2. 統計報表：點進來第一眼跟舊系統一樣；總表另開一個功能 ----------
+function nav26() {
+  const r = NAV14.find(x => x[0] === '報表中心');
+  if (r) {
+    r[1] = r[1].filter(i => i[0] !== 'prpt25');
+    r[1].unshift(['prpt25', '小三通旅客統計報表']);
+    const s = r[1].find(i => i[0] === 'stat19'); if (s) s[1] = '小三通統計總表';
+  }
+  const g = NAV14.find(x => x[0] === '旅客航班'); if (g) { const p = g[1].find(i => i[0] === 'prpt25'); if (p) p[1] = '小三通旅客統計報表'; }
+  Object.assign(NAVX19, { stat19: '小三通統計總表', prpt25: '小三通旅客統計報表' });
+}
+nav26();
+const _vp26 = VIEWS.prpt25;
+VIEWS.prpt25 = () => _vp26().replace('<h2>小三通進出港旅客統計報表</h2></div>',
+  `<h2>小三通進出港旅客統計報表</h2><span style="flex:1"></span>${can14('stat19') ? `<button class="btn" onclick="go('stat19')">小三通統計總表 ›</button>` : ''}</div>`);
+const _vs26 = VIEWS.stat19;
+VIEWS.stat19 = () => _vs26().replace('<h2>小三通統計表</h2>',
+  `<h2>小三通統計總表</h2>${can14('prpt25') ? `<button class="btn" onclick="go('prpt25')">‹ 小三通旅客統計報表</button>` : ''}`);
+
+// ---------- 3. 登入公告：警示類（限制使用、暫停使用、天候警示）進行中也會在登入時跳出；重新整理後仍在登入狀態也會跳一次 ----------
+let LG26 = 0;
+const alertT26 = it => it?.berth?.on && ['warn', 'stop', 'storm'].includes(anType19(it.berth.type).icon);
+const _nf26 = noticesFor;
+noticesFor = function (u) {
+  const L = _nf26(u); if (!LG26) return L;
+  const ps = u?.ports?.length ? u.ports : null;
+  L.forEach(n => { const it = n.it; if (alertT26(it) && anState19(it)[0] === '進行中' && (!ps || !it.port || ps.includes(it.port))) { n.popup = '是'; n.al26 = 1; } });
+  return L.sort((a, b) => (b.al26 ? 1 : 0) - (a.al26 ? 1 : 0));
+};
+function popHtml26(pop) {
+  return pop.map(n => { const T = n.it?.berth?.on ? anType19(n.it.berth.type) : null;
+    return `<div class="ntc14 ${n.al26 ? 'al26' : ''}"><b>${T ? anIco19(T.icon, 24) : ''}${esc(n.title)}</b><div class="muted small">${esc(n.from)}～${esc(n.to || '另行公告')}</div>${n.body ? `<p>${esc(n.body)}</p>` : ''}</div>`; }).join('');
+}
+function pop26(u) {
+  try { sessionStorage.setItem('kmpop26', u.id); } catch (e) {}
+  LG26 = 1; let pop = []; try { pop = noticesFor(u).filter(n => n.popup === '是'); } finally { LG26 = 0; }
+  if (!pop.length) return;
+  modal('登入公告', `<div class="pop26">${popHtml26(pop)}</div>`, `<button class="btn lg" onclick="closeModal();go('${can14('an19') ? 'an19' : 'pnotice'}')">查看全部公告</button><span style="flex:1"></span><button class="btn p lg" onclick="closeModal()">知道了</button>`);
+}
+// 登入：用同一個公告視窗（不再分兩次跳）
+const _lok26 = loginOK14;
+loginOK14 = function (u) {
+  const _m = modal; let held = null;
+  window.modal = modal = function (t, b, f, w) { if (t === '公告' && held === null) { held = 1; return; } return _m(t, b, f, w); };
+  try { _lok26(u); } finally { setTimeout(() => { window.modal = modal = _m; if (me().id === u.id && !$('#modal').classList.contains('on')) pop26(u); }, 450); }
+};
+
+// ---------- 4. 進出港申請：港口改成下拉選單；進港先選、出港接續 ----------
+function portOpts26(v) {
+  const C = S.cports || [], G = { '金門港口': ['水頭', '料羅', '九宮'] };
+  C.filter(p => p.route === '金烈航線' || p.name === '水頭東側泊區').forEach(p => { if (!G['金門港口'].includes(p.name)) G['金門港口'].push(p.name); });
+  const ord = ['小三通航線', '台金航線', '國際航線'];
+  [...ord, ...new Set(C.map(p => p.route))].forEach(r => { if (r === '金烈航線') return; const ns = C.filter(p => p.route === r && !G['金門港口'].includes(p.name)).map(p => p.name); if (ns.length && !G[r]) G[r] = ns; });
+  const all = Object.values(G).flat(), extra = portsList12().filter(n => !all.includes(n)); if (extra.length) G['其他航線'] = [...(G['其他航線'] || []), ...extra];
+  const known = Object.values(G).some(a => a.includes(v));
+  return { known, html: `<option value="">請選擇港口…</option>` + Object.entries(G).map(([g, ns]) => `<optgroup label="${esc(g)}">${ns.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('') + `<option value="__o" ${v && !known ? 'selected' : ''}>其他（自行輸入）</option>` };
+}
+function portSel26(inp) {
+  if (inp.dataset.s26) return; inp.dataset.s26 = 1;
+  const v = inp.value.trim(), o = portOpts26(v), sel = document.createElement('select');
+  sel.className = 'ps26'; sel.innerHTML = o.html; inp.before(sel);
+  inp.removeAttribute('list'); inp.placeholder = '請輸入港口名稱'; inp.classList.add('pi26'); inp.style.display = v && !o.known ? '' : 'none';
+  sel.onchange = () => {
+    if (sel.value === '__o') { inp.style.display = ''; inp.value = ''; inp.focus(); return; }
+    inp.style.display = 'none'; inp.value = sel.value; inp.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+}
+new MutationObserver(() => document.querySelectorAll('input[list="ports12"]:not([data-s26])').forEach(portSel26)).observe(document.body, { childList: true, subtree: true });
+
+const _wk26 = wzKind;
+wzKind = function (k) { WZ.f26 = 'in'; return _wk26(k); };
+const _wset26 = wzSet;
+wzSet = function (k, v) {
+  if (WZ.kind && WZ.kind.startsWith('進港') && WZ.step === 3 && (k === 'day' || k === 'hm')) {
+    let gap = wzOut15() - wzIn(); if (!(gap > 0)) gap = 2 * 3600e3;
+    WZ.d[k] = v; const o = wzIn() + gap; WZ.d.oday = dayOf12(o); WZ.d.ohm = hm12(o); WZ.d.stay = null;
+    WZ.f26 = k === 'day' ? 'inT' : 'out'; WZ.err = ''; wzDraw(); return;
+  }
+  if (k === 'oday') WZ.f26 = 'outT'; else if (k === 'ohm') WZ.f26 = 'done';
+  return _wset26(k, v);
+};
+const _wd26 = wzDraw;
+wzDraw = function () {
+  _wd26();
+  if (WZ.step !== 3 || !WZ.kind || !WZ.kind.startsWith('進港')) return;
+  const two = $('#modal .wz15-two'); if (!two) return;
+  const d = WZ.d, f = WZ.f26 || 'in', ind = dayOf12(wzIn()), bad = wzOut15() <= wzIn();
+  const ins = [[dayStart(0), '今天'], [dayStart(1), '明天'], [dayStart(2), '後天']];
+  two.innerHTML = `<div class="wz15-box w26 ${f === 'in' || f === 'inT' ? 'cur' : ''}"><div class="wz12-sec"><i class="n26">1</i>預計進港<small>先選日期，再選時間</small></div>
+      <div class="chips">${ins.map(([t, n]) => `<button class="${d.day === t ? 'on' : ''}" onclick="wzSet('day',${t})">${n}<small>${fmtS(t).slice(0, 5)}</small></button>`).join('')}<input type="date" value="${fmtD(d.day)}" onchange="if(this.value)wzSet('day',new Date(this.value+'T00:00').getTime())"></div>
+      <div class="wz12-row"><div class="f"><label>進港時間</label><input id="w26it" type="time" value="${d.hm}" onchange="wzSet('hm',this.value)"></div></div></div>
+    <div class="wz15-box w26 ${f === 'out' || f === 'outT' ? 'cur' : ''} ${bad ? 'bad' : ''}"><div class="wz12-sec"><i class="n26">2</i>預計出港<small>接著選；改進港時間會一起移動</small></div>
+      <div class="chips">${['同一天', '隔一天', '隔兩天'].map((n, i) => { const t = ind + i * 864e5; return `<button class="${d.oday === t ? 'on' : ''}" onclick="wzSet('oday',${t})">${n}<small>${fmtS(t).slice(0, 5)}</small></button>`; }).join('')}<input type="date" value="${fmtD(d.oday)}" min="${fmtD(ind)}" onchange="if(this.value)wzSet('oday',new Date(this.value+'T00:00').getTime())"></div>
+      <div class="wz12-row"><div class="f"><label>出港時間</label><input id="w26ot" type="time" value="${d.ohm}" onchange="wzSet('ohm',this.value)"></div></div>
+      ${bad ? '<div class="w26e">出港時間要晚於進港時間</div>' : ''}</div>`;
+  const fo = f === 'inT' ? '#w26it' : f === 'outT' ? '#w26ot' : '';
+  if (fo) setTimeout(() => { const e = $('#modal ' + fo); if (e) { e.focus(); try { e.showPicker && e.showPicker(); } catch (x) {} } }, 30);
+};
+
+// ---------- 畫面 ----------
+const _rd26 = render;
+render = function () {
+  nav26();
+  _rd26();
+  if (me().r2 && !$('#hd14 .fav26h')) {
+    const b = [...document.querySelectorAll('#hd14 .hbtn')].find(x => x.textContent.trim() === '個人設定');
+    b?.insertAdjacentHTML('beforebegin', `<button class="hbtn fav26h ${favOn26() ? 'on' : ''}" onclick="favTog26()" title="顯示或隱藏上方的常用功能列">★<span> 常用功能</span></button>`);
+  }
+};
+const _ab26 = showAbout;
+showAbout = function () { _ab26(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V26</b>：上方常用功能列預設隱藏（右上角「常用功能」可開關）、報表中心「小三通旅客統計報表」同舊系統畫面、統計總表另開功能、修正重新整理後畫面空白、登入公告合併並含警示類公告、港口改下拉選單、進港先選出港接續。</div>`); };
+
+
+/* ===================== V27：115/12/18 帳號申請防呆、測試帳號 ===================== */
+// 測試用航商帳號 test（金安航運）
+function test27() {
+  if (S.users.some(u => u.account === 'test')) return;
+  const b = S.users.find(u => u.account === 'jinan'); if (!b) return;
+  S.users.push({ ...JSON.parse(JSON.stringify(b)), id: 'u_test27', account: 'test', name: '測試航商', pw: 'test', pwAt: Date.now() + 3650 * 864e5, fail: 0, lockUntil: 0, lastLogin: 0, email: 'test@example.com', taxId: '' });
+  save();
+}
+const _sa27 = startApp;
+startApp = function () { _sa27(); try { test27(); } catch (e) { console.error(e); } };
+const _ab27 = showAbout;
+showAbout = function () { _ab27(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V27</b>：申請帳號防呆（統編 8 碼數字、公司電話可加分機、手機可輸入國際號碼、密碼需大小寫英文＋數字＋符號 8 碼以上）、新增測試航商帳號 test。</div>`); };
+
+// ---------- 啟動（移到所有版本程式載入之後） ----------
+try { startApp(); } catch (e) { console.error(e); }
+try { if (me().r2 && sessionStorage.getItem('kmpop26') !== me().id) setTimeout(() => { if (!$('#modal').classList.contains('on')) pop26(me()); }, 700); } catch (e) {}
+
 </script>
 
 <style>/* V24 色彩對比：符合 WCAG 2.1 AA */:root{--ctl:#7f8a98}.btn{border-color:var(--ctl)}.btn:hover{border-color:var(--navy2)}.btn.r{border-color:var(--red)}.btn.r20{border-color:#dc2626}.btn.o20{border-color:#ca4c0a}.btn.mp22{border-color:#3b82f6}input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not(:focus),textarea:not(:focus),.form select,.bar select,.bar14 select,.flt15 select,.f13 select,.lg14 select{border-color:var(--ctl)}.llab .bad,.shiptip .bad{background:#b81f12}.leaflet-container a.leaflet-popup-close-button{color:#444}</style>
+<style>
+/* V25：船舶動態維護、舊版旅客報表、審核紀錄、AIS */
+.mv25s{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+.mv25s .r1{grid-column:1/-1}.mv25s .sp{flex:1}.mv25s .r{display:flex;align-items:center;gap:6px;min-width:0}.mv25s .r label{min-width:88px}.mv25s .r label.s{min-width:0;margin-left:6px}
+.mv25s label{font-size:14px;color:var(--text);white-space:nowrap;text-align:right}.mv25s .r .i25{min-width:0}@media (max-width:1100px){.mv25s{grid-template-columns:1fr}.mv25s .r{flex-wrap:wrap}}
+.i25{border:1px solid var(--ctl);border-radius:6px;padding:5px 8px;font-size:14px;background:#fff;max-width:100%}
+.mv25 table{width:100%}.mv25 th{background:var(--navy);color:#fff;font-weight:500;white-space:nowrap}
+.mv25 tr:nth-child(odd) td{background:#f3f6fb}.mv25 td{vertical-align:middle}
+.mv25 .op25{min-width:250px}
+.sb25{display:inline-block;margin:2px 3px 2px 0;padding:3px 9px;border:1px solid #9a8a6a;border-radius:5px;background:#f7efe0;color:#3d3426;font-size:13px;cursor:pointer;font-family:inherit}
+.sb25:hover{background:#efe1c4}.sb25.cur{background:#fbd5d5;border-color:#b42318;color:#7a1a12;cursor:default}
+.mv25 textarea{width:100%;min-width:130px;border:1px solid var(--ctl);border-radius:6px;padding:4px 6px;font:inherit;font-size:13px;resize:vertical}
+.pr25b{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:grid;gap:10px}
+.pr25b>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pr25b input,.pr25b select{border:1px solid var(--ctl);border-radius:6px;padding:5px 8px;font-size:15px}
+.pr25t{display:flex;gap:2px;flex-wrap:wrap}.pr25t a{padding:8px 14px;background:#e5e8ec;border:1px solid #c4cad2;border-bottom:0;border-radius:6px 6px 0 0;cursor:pointer;font-size:14px;color:#1d2733}
+.pr25t a.on{background:#fff;font-weight:700;position:relative;top:1px}
+.pr25w{background:#fff;border:1px solid #c4cad2;padding:16px;overflow:auto}
+table.pr25{width:100%;border-collapse:collapse;font-size:15px}table.pr25 th,table.pr25 td{border:1px solid #9aa3ae;padding:4px 8px;text-align:center;color:#1d2733}
+table.pr25 th{font-weight:400;background:#f7f8fa;font-size:15px}table.pr25 th.ttl{font-size:22px;background:#fff;padding:10px;font-weight:500}table.pr25 tr.tt td{font-weight:700;background:#f7f8fa}
+.rv25 table{width:100%}.rv25 td,.rv25 th{padding:6px 8px;text-align:left}
+.ais25{background:none;border:0}.ais25 i{display:block;margin:auto}
+.ais25 i.mv{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:15px solid var(--c);filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+.ais25 i.st{width:9px;height:9px;border-radius:50%;background:var(--c);border:1.5px solid #fff;margin-top:3px}
+.ais25 i.me{outline:2px solid #facc15;outline-offset:2px}
+.ais25 b{position:absolute;left:16px;top:-2px;white-space:nowrap;background:#facc15;color:#1d2733;font-size:11px;padding:0 4px;border-radius:3px}
+.aisp25 table{border-collapse:collapse;margin-top:4px;font-size:12px}.aisp25 td{padding:1px 6px 1px 0}.aisp25 td:first-child{color:#475569}.aisp25 .me{color:#854d0e;font-weight:700;font-size:12px}
+.ais25bar{margin-top:8px;background:#eef4fb;border:1px solid #c5d6ee;border-radius:8px;padding:7px 12px;font-size:13px;color:#1d2733}
+.ais25bar .bad25{color:#b42318;font-weight:700}.ais25bar .lg25{margin-left:8px;white-space:nowrap}.ais25bar .lg25 i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin:0 3px 0 8px;vertical-align:-1px}
+#ais25btn.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}
+.d15-steps{grid-template-columns:repeat(6,1fr)}@media (max-width:900px){.d15-steps{grid-template-columns:repeat(3,1fr)}}
+.d15-steps span{color:#5f6b7a}.d15-steps i{background:#64707e}.d15-steps .done i{background:#15803d}.d15-steps .cur i{background:#a35200}.rt15 i{color:#616c78}
+</style>
+<style>
+/* V26 */
+.fav19 .set26{margin-left:auto;display:flex;gap:2px;flex:0 0 auto}.fav19 .set26 a.set{padding:7px 8px}.fav19 .set26 a.set{margin-left:0}
+.hbtn.fav26h.on{background:#fff;color:#0b3a6e}
+@media(max-width:760px){.hbtn.fav26h span{display:none}}
+.pop26 .ntc14{border:1px solid #c5d0dc;border-radius:12px;padding:16px 18px;margin-bottom:14px;background:#fff;box-shadow:0 1px 3px rgba(15,40,70,.08)}
+.pop26 .ntc14:last-child{margin-bottom:0}
+.pop26 .ntc14 b{display:flex;align-items:center;gap:8px;font-size:21px;line-height:1.4;color:#14243a}
+.pop26 .ntc14 .small{font-size:16px;color:#4a5563;margin-top:6px}
+.pop26 .ntc14 p{font-size:19px;line-height:1.7;margin:10px 0 0;color:#1c2b3a}
+.pop26 .ntc14.al26{border:2px solid #c2410c;border-left-width:8px;background:#fff7ed}
+.ntc14 b .ic19{flex:0 0 auto}
+select.ps26{width:100%;height:46px;font-size:16px;padding:0 9px;border:2px solid #7f8a98;border-radius:4px;background:#fff}
+input.pi26{margin-top:6px}
+.wz15-box.w26{transition:border-color .15s,box-shadow .15s}
+.wz15-box.w26.cur{border:2px solid #1d4f91;box-shadow:0 0 0 3px #dbe7f6}
+.wz15-box.w26.bad{border:2px solid #c62828}
+.wz15-box.w26 .wz12-sec{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wz15-box.w26 .wz12-sec small{font-weight:400;color:#5a6574;font-size:13px}
+.n26{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#1d4f91;color:#fff;font-style:normal;font-size:14px}
+.w26e{color:#b71c1c;font-weight:700;margin-top:6px}
+</style>
 </body>
 </html>
