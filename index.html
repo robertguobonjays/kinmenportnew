@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V31</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V32</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -5924,7 +5924,7 @@ VIEWS.dash = () => {
   const m02 = ['●', '○'].includes(L('M02'));
   if (m02) {
     const pd = S.voyages.filter(v => pend15(v.id).length);
-    if (L('M02') === '●' && r2 !== '港務台值班') { T('進出港', pd.filter(v => pendType15(v) === '進出港申請').length, '進出港申請待審', 'review', true); T('進出港', pd.filter(v => pendType15(v) === '改出港時間').length, '改出港時間待審', 'review', true); T('進出港', pd.filter(v => ['移泊申請', '預報'].includes(pendType15(v))).length, '移泊、預報待審', 'review', true); }
+    if (L('M02') === '●' && r2 !== '港務台值班') { T('進出港', pd.filter(v => pendType15(v) === '進港審核').length, '進港申請待審', 'review', true); T('進出港', pd.filter(v => pendType15(v) === '出港審核').length, '出港申請待審', 'review', true); T('進出港', pd.filter(v => pendType15(v) === '改出港時間').length, '改出港時間待審', 'review', true); T('進出港', pd.filter(v => ['移泊申請', '預報'].includes(pendType15(v))).length, '移泊、預報待審', 'review', true); }
     T('進出港', S.voyages.filter(v => v.status === '通過' && v.inTime >= t0 && v.inTime < t1).length, '今日預定進港', 'moving');
     T('進出港', S.voyages.filter(v => v.status === '通過' && v.outTime >= t0 && v.outTime < t1 && !v.actualOut).length, '今日預定出港', 'moving');
     T('進出港', S.voyages.filter(v => v.status === '通過' && v.move === '靠泊' && v.outTime < now).length, '逾時未出港', 'moving', true);
@@ -9790,6 +9790,624 @@ wzDraw = function () {
 const _ab31 = showAbout;
 showAbout = function () { _ab31(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V31</b>：「預報/進港/出港/移泊」改名「預報/進出港申請/移泊」；申請選船時依船種分區（客船、交通船、貨船、砂石船…），上方輸入框可打字找船，也可以按 ▼ 下拉選船；只列部分船時的說明改成白話（例如進港預報不列自用小船、漁船、遊艇）。</div>`); };
 
+/* ===================== V32：115/12/22 進出港申請照原本流程圖（預報 → 正式申請，進港、出港分開申請、分開審核），產出進港預報單、進港報告單、出港預報單、出港報告單 ===================== */
+
+// ---------- 1. 要不要預報（流程圖「需要預報單？」：要＝貨船走兩岸／國際航線；不用＝國內線（台金航線）、客船） ----------
+const CARGO32 = ['貨船', '砂石船'];
+const isCargo32 = s => !!s && CARGO32.includes(s.type);
+const xRoute32 = p => !!p && ['小三通航線', '國際航線'].includes(routeOf(p));
+const needPre32 = (s, p) => isCargo32(s) && xRoute32(p);
+const rtN32 = p => { const r = routeOf(p); return r === '小三通航線' ? '兩岸（小三通航線）' : r === '台金航線' ? '國內線（台金航線）' : r; };
+const ak32 = (vid, k) => { const L = apV15(vid).filter(a => a.kind === k); return L.find(a => a.status !== '註銷') || L[0]; };
+const live32 = a => a && a.status !== '註銷' ? a : null;
+// 一個航次的四張申請：進港預報 pi、正式進港 m、出港預報 po、正式出港 o
+function fl32(v) {
+  const s = ship(v.shipId), pi = live32(ak32(v.id, '進港預報')), m = live32(ak32(v.id, '進港')), po = live32(ak32(v.id, '出港預報')), o = live32(ak32(v.id, '出港'));
+  return { s, pi, m, po, o, nIn: !!pi || needPre32(s, v.prevPort), nOut: !!po || needPre32(s, v.nextPort) };
+}
+// 下一步要辦什麼（業者，或港務處代辦）
+function next32(v) {
+  if (!v || v.status === '停航取消' || v.actualOut) return null;
+  const F = fl32(v);
+  if (!F.m) { if (!F.pi) return null; return F.pi.status === '通過' ? ['in', '正式進港申請'] : F.pi.status === '退回' ? ['preIn', '修改進港預報後重送'] : null; }
+  if (F.m.status === '退回') return ['inEdit', '修改進港申請後重送'];
+  if (F.m.status !== '通過') return null;
+  if (F.o) return F.o.status === '退回' ? ['out', '修改出港申請後重送'] : null;
+  if (F.po) return F.po.status === '通過' ? ['out', '正式出港申請'] : F.po.status === '退回' ? ['preOut', '修改出港預報後重送'] : null;
+  return needPre32(F.s, v.nextPort) ? ['preOut', '出港預報申請'] : ['out', '出港申請'];
+}
+const preOk32 = sid => S.voyages.filter(v => v.shipId === sid && !v.actualOut && v.status !== '停航取消').filter(v => { const F = fl32(v); return F.pi && F.pi.status === '通過' && !F.m; }).sort((a, b) => a.inTime - b.inTime);
+const lastX32 = s => { const v = S.voyages.filter(x => x.shipId === s.id && xRoute32(x.prevPort)).sort((a, b) => b.inTime - a.inTime)[0]; return v ? v.prevPort : ''; };
+const why32 = (s, p) => isCargo32(s) ? rtN32(p) : ['小三通客船', '交通船'].includes(s.type) ? '客船' : '小船';
+function notifyRv32(sub, body) { try { S.users.filter(u => u.r2 === '港航承辦' && u.status !== '停用' && (!u.ports || !u.ports.length || u.ports.includes(CP15()))).forEach(u => notify14('系統內', u, sub, body)); } catch (e) {} }
+
+// 名稱：原本的「進出港申請」拆回「進港申請」「出港申請」
+KL15['進港'] = '進港申請'; KL15['出港'] = '出港申請';
+NOSHIP29['進港預報'] = '只有貨船要預報'; NOSHIP29['出港預報'] = '沒有進港已核准的貨船'; NOSHIP29['出港'] = '沒有進港已核准、還沒出港的船';
+Object.assign(NT31, {
+  '進港預報': n => `下面是可以申請<b>進港預報</b>的貨船，共 ${n} 艘。照原本流程，<b>貨船從兩岸（小三通航線）或國際航線來</b>才要先預報；客船、小船、國內線（台金航線）不用預報，直接辦進港申請。`,
+  '出港預報': n => `下面是可以申請<b>出港預報</b>的貨船，共 ${n} 艘。<b>貨船要開往兩岸（小三通航線）或國際航線</b>才要先預報，而且要先有核准的進港申請。`,
+  '出港': n => `下面是可以申請<b>出港</b>的船，共 ${n} 艘。進港申請已核准、還沒出港的船才能申請。`,
+});
+FLY29.splice(0, FLY29.length,
+  ['進港預報計畫', [['進港預報申請', 'ap', '進港預報'], ['進港預報代申請', 'proxy', '進港預報'], ['進港預報申請審核', 'rv', '預報']]],
+  ['進港航行計畫', [['進港申請', 'ap', '進港'], ['進港代申請', 'proxy', '進港'], ['進港申請審核', 'rv', '進港審核']]],
+  ['移泊航行計畫', [['移泊申請', 'ap', '移泊'], ['移泊代申請', 'proxy', '移泊'], ['移泊申請審核', 'rv', '移泊申請']]],
+  ['出港預報計畫', [['出港預報申請', 'ap', '出港預報'], ['出港預報代申請', 'proxy', '出港預報'], ['出港預報申請審核', 'rv', '預報']]],
+  ['出港航行計畫', [['出港申請', 'ap', '出港'], ['出港代申請', 'proxy', '出港'], ['出港申請審核', 'rv', '出港審核'], ['改出港時間審核', 'rv', '改出港時間']]]);
+const _toast32 = toast;
+toast = function (msg, cls) { if (typeof msg === 'string') msg = msg.replace(/(^|[^/])進出港申請/g, '$1進港申請'); return _toast32(msg, cls); };
+const _ob32 = offerBerth12;
+offerBerth12 = function (vid, head) { return _ob32(vid, String(head || '').replace(/進出港申請/g, '進港申請')); };
+const _oa32 = openApp;
+openApp = function (kind, id) {
+  const r = _oa32.apply(this, arguments);
+  // 船席可選「由港務處安排」（跟申請精靈一致），修改進港、進港預報時不強制選船席
+  if (['進港預報', '進港'].includes(kind) && FORM && FORM.fields) { const f = FORM.fields.find(x => x.k === 'berthId'); if (f && f.req) { f.req = 0; $('#f_berthId')?.closest('.f')?.querySelector('label .req')?.remove(); } }
+  // 標題：進港、出港分開申請後，「進出港申請」改回「進港申請」（小船仍是進港＋出港一次申請）
+  if (kind === '進港') { const h = $('#modal .mhead h3'), a = APPCTX && APPCTX.id && S.apps.find(x => x.id === APPCTX.id), s = a ? ship(a.shipId) : null; if (h && !(s && mode(s) === 'small')) h.textContent = h.textContent.replace('進出港申請', a && a.from32 ? '正式進港申請' : '進港申請'); }
+  const n = $('#modal .note');
+  if (n) n.innerHTML = n.innerHTML.replace('客船、貨船進港前需先預報；小船免預報。', '照原本流程：貨船從兩岸（小三通航線）或國際航線來要先預報；客船、小船、國內線（台金航線）不用預報。').replace('預報預定出港時間與次一港。', '照原本流程：貨船要開往兩岸（小三通航線）或國際航線，先辦出港預報。');
+  return r;
+};
+
+// ---------- 2. 資料：進港申請不再自動產生出港申請（出港要另外申請；小船維持進港時一併申請出港） ----------
+syncVoyage = function (v) {
+  if (!v || v.status === '停航取消') return;
+  const m = appsOf(v.id, '進港').find(a => a.status !== '註銷') || appsOf(v.id, '進港')[0], p = appsOf(v.id, '進港預報').find(a => a.status !== '註銷') || appsOf(v.id, '進港預報')[0];
+  if (m) v.status = m.status === '註銷' ? '停航取消' : m.status;
+  else if (p) v.status = p.status === '註銷' ? '停航取消' : p.status === '通過' ? '預報' : p.status;
+};
+ensurePairs25 = function () {
+  if (!S.apps || !S.voyages) return 0; let n = 0; AC15 = null;
+  S.voyages.forEach(v => {
+    const as = apV15(v.id), m = as.find(a => a.kind === '進港'); if (!m || as.some(a => a.kind === '出港')) return;
+    if (mode(ship(v.shipId)) !== 'small' && !v.actualOut) return;
+    const st = m.status === '註銷' ? '註銷' : v.actualOut ? '通過' : '待審';
+    const o = mkApp('出港', v, st, 1); o.pr25 = 1; o.created = (m.created || v.inTime) + 60e3; o.applicant = m.applicant;
+    if (st === '通過') { o.reviewer = rvN25(m); o.reviewed = Math.max(v.actualIn || 0, (v.actualOut || 0) - 40 * 60e3); }
+    S.apps.push(o); n++;
+  });
+  AC15 = null; return n;
+};
+const _sv32 = saveApp;
+saveApp = function (kind, o) {
+  const seq0 = S.appSeq, edit = APPCTX.id, a0 = edit ? S.apps.find(x => x.id === edit) : null, st0 = a0 && a0.status;
+  const r = _sv32(kind, o); if (r) return r; AC15 = null;
+  if (kind === '進港' && !edit) { S.apps = S.apps.filter(a => !(a.no > seq0 && a.kind === '出港' && !a.chg && mode(ship(a.shipId)) !== 'small')); AC15 = null; }
+  S.apps.filter(a => a.no > seq0 && a.status === '通過' && !a.reviewer).forEach(a => { a.reviewer = me().name; a.reviewed = a.reviewed || Date.now(); });
+  if (a0 && ['進港預報', '出港預報'].includes(kind) && st0 === '退回' && !isStaff()) { a0.status = '待審'; a0.reason = ''; syncVoyage(voy(a0.voyageId)); log('修改後重送', `${kind} ${a0.no}`); notifyRv32(`${kind}待審`, `${ship(a0.shipId).name} ${voy(a0.voyageId)?.code || ''}`); setTimeout(() => toast(`已重新送出${kind}，等待港務處審核`, 'ok'), 50); }
+  AC15 = null;
+};
+// 進港申請不再附「出港資料」（出港改另外申請）；小船照舊進港、出港一次申請
+const _wf32 = wzFs17;
+wzFs17 = function () { const r = _wf32(); if (WZ.kind === '進港' && mode(ship(WZ.shipId)) !== 'small') r.outF = []; return r; };
+// 出港放行：預設時間不早於實際靠泊時間（同一分鐘內靠泊又出港時，自動往後一分鐘）
+const _dp32 = depart;
+depart = function (vid) {
+  _dp32(vid); const v = voy(vid), el = $('#rl18t');
+  if (v && el && v.actualIn && (fromInput(el.value) || 0) <= v.actualIn) el.value = toInput(Math.floor(v.actualIn / 60e3) * 60e3 + 60e3);
+};
+// 原有展示資料整理（每個港區只做一次）：國內線、客船不用的預報拿掉；還沒進港的船，出港改成另外申請
+function mig32() {
+  const p = CP15(); S.m32 = S.m32 || {}; if (S.m32[p]) return false;
+  AC15 = null; const del = new Set();
+  S.voyages.forEach(v => {
+    const s = ship(v.shipId), as = S.apps.filter(a => a.voyageId === v.id), m = as.find(a => a.kind === '進港');
+    as.forEach(a => {
+      if (a.kind === '進港預報' && m && !needPre32(s, v.prevPort)) del.add(a.id);
+      if (a.kind === '出港預報' && !needPre32(s, v.nextPort)) del.add(a.id);
+      if (a.kind === '出港' && !a.chg && !v.actualIn && !v.actualOut && v.move !== '靠泊' && mode(s) !== 'small') del.add(a.id);
+    });
+  });
+  if (del.size) S.apps = S.apps.filter(a => !del.has(a.id));
+  S.m32[p] = true; AC15 = null; return true;
+}
+
+// ---------- 3. 狀態文字 ----------
+const _ds32 = docSt15;
+docSt15 = function (v) {
+  const r = _ds32(v); if (!v) return r;
+  const F = fl32(v);
+  if (!F.m && F.pi && F.pi.status !== '待審') {
+    if (v.status === '停航取消') return { k: '取消', t: '已取消', c: 't-gray' };
+    if (F.pi.status === '退回') return { k: '退回', t: '預報退回', c: 't-no', why: F.pi.reason || '' };
+    if (F.pi.status === '通過') return { k: '核准', t: '預報已核准', c: 't-info', why: '待正式進港申請' };
+  }
+  if (r.k === '核准' || (r.k === '在港' && !r.op25)) {
+    const nx = next32(v);
+    const w = nx ? (nx[1].startsWith('修改') ? nx[1].replace('修改', '').replace('後重送', '退回') : nx[0] === 'out' && F.po ? '待正式出港申請' : nx[0] === 'preOut' ? '待出港預報' : '待出港申請')
+      : F.o && F.o.status === '待審' && outWait25(F.o) ? '出港申請已送出（靠泊後審核）' : '';
+    if (w) r.why = [r.why, w].filter(Boolean).join('｜');
+  }
+  return r;
+};
+apLbl25 = function (v) { const ps = v ? pend15(v.id) : []; return ps.some(a => a.kind === '進港') ? '核准進港' : ps.some(a => a.kind === '出港' && !a.chg) ? '核准出港' : ps.some(a => a.kind === '進港預報') ? '核准進港預報' : ps.some(a => a.kind === '出港預報') ? '核准出港預報' : '核准'; };
+const _apv32 = apv15;
+apv15 = function (vids) {
+  vids = [].concat(vids); const one = vids.length === 1 ? vids[0] : null, kinds = one ? pend15(one).map(a => a.kind) : [];
+  _apv32(vids);
+  const v = one && voy(one); if (!v) return; AC15 = null; const F = fl32(v), lk = (fn, t) => `<a style="color:#fff;text-decoration:underline;cursor:pointer" onclick="${fn}('${v.id}')">${t}</a>`;
+  if (kinds.includes('進港預報') && F.pi && F.pi.status === '通過') toast(`已核准進港預報，${lk('rptPreIn32', '列印船舶進港預報單')}`, 'ok');
+  if (kinds.includes('出港預報') && F.po && F.po.status === '通過') toast(`已核准出港預報，${lk('rptPreOut32', '列印船舶出港預報單')}`, 'ok');
+};
+const _ck32 = checkApp;
+checkApp = function (a) {
+  const r = _ck32(a);
+  if (a && a.kind === '進港' && a.from32 && a.id && a.no) {
+    const has = filesOf17(a).some(f => f.kind === '前一港出港名單'), it = has ? [1, '已附前一港出港名單'] : [0, '未附前一港出港名單'];
+    const i = r.findIndex(([, t]) => /船員名單/.test(t)); if (i >= 0) r.splice(i, 1, it); else r.push(it);
+  }
+  return r;
+};
+const _as32 = attSec17;
+attSec17 = function (v, s, m) {
+  if (!m || m.kind !== '進港' || !(m.from32 || needPre32(s, v.prevPort))) return _as32(v, s, m);
+  const k = mode(s), keep = ATT17[k]; ATT17[k] = ['前一港出港名單', ...(keep || ATT17.full)];
+  let h; try { h = _as32(v, s, m); } finally { if (keep) ATT17[k] = keep; else delete ATT17[k]; }
+  if (m.from32 && h) { // 預報轉正式的進港：必附的是「前一港出港名單」，不是船員名單
+    const has = filesOf17(m).some(f => f.kind === '前一港出港名單');
+    h = h.replace(/^<details class="d15-more" (open)?>/, has ? '<details class="d15-more">' : '<details class="d15-more" open>')
+      .replace('<span class="bad17">未附船員名單</span>', '').replace('</small></summary>', `</small>${has ? '' : '<span class="bad17">未附前一港出港名單</span>'}</summary>`);
+  }
+  return h;
+};
+const _gd32 = genDoc17;
+genDoc17 = function (a, f) {
+  if (!f || f.kind !== '前一港出港名單') return _gd32(a, f);
+  const s = ship(a.shipId), v = voy(a.voyageId), R = rng(String(a.no).split('').reduce((x, c) => x * 31 + c.charCodeAt(0), 11));
+  const nm = () => SUR17[Math.floor(R() * SUR17.length)] + '○' + GIV17[Math.floor(R() * GIV17.length)];
+  const idm = () => String.fromCharCode(65 + Math.floor(R() * 26)) + (R() < .5 ? '1' : '2') + '****' + String(Math.floor(R() * 900 + 100));
+  const ct = +a.f.crewTW || 0, nc = Math.min(40, ct + (+a.f.crewFR || 0)) || 8, np = Math.min(60, (+a.f.paxTW || 0) + (+a.f.paxFR || 0));
+  const rows = [...Array.from({ length: nc }, (_, i) => [i + 1, '船員', nm(), JOB17[Math.min(i, JOB17.length - 1)], i < (ct || nc) ? '中華民國' : '外國', idm()]),
+    ...Array.from({ length: np }, (_, i) => [nc + i + 1, '旅客', nm(), '', i < (+a.f.paxTW || 0) ? '中華民國' : '外國', idm()])];
+  const w = window.open('', '_blank'); if (!w) { toast('請允許瀏覽器開啟新視窗後再試一次'); return; }
+  w.document.write(`<html><head><meta charset="utf-8"><title>前一港出港名單</title><style>body{font-family:"標楷體","DFKai-SB",serif;margin:28px}h1{text-align:center;font-size:22px;margin:0 0 6px}.s{text-align:center;margin-bottom:4px}.n{text-align:center;color:#a00;font-size:13px;margin-bottom:12px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #000;padding:5px 8px}th{background:#eee}</style></head>
+    <body><h1>${esc(s.name)}　前一港出港名單</h1><div class="s">前一港 ${esc(a.f.prevPort || '')}｜航次 ${esc(v ? v.code : '')}｜預定進港 ${fmt(a.f.inTime)}｜申請單號 ${a.no}</div><div class="n">（展示用範例檔，非真實資料）</div>
+    <table><tr><th>序號</th><th>身分</th><th>姓名</th><th>職稱</th><th>國籍</th><th>證件號碼</th></tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></body></html>`);
+  w.document.close();
+};
+
+// ---------- 4. 申請入口：照原本流程分流 ----------
+wzList31 = function () {
+  const k = WZ.kind, all = visibleShips(), act = x => activeV12(x.id).length > 0;
+  const L = k === '進港預報' ? all.filter(isCargo32) : k === '出港預報' ? all.filter(x => isCargo32(x) && act(x)) : k === '出港' ? all.filter(act) : NOSHIP29[k] ? all.filter(x => okShip29(k, x.id)) : all.slice();
+  const a = x => (act(x) ? 0 : 1);
+  return L.map((x, i) => [x, i]).sort((p, q) => a(p[0]) - a(q[0]) || p[1] - q[1]).map(p => p[0]);
+};
+let IN32SKIP = '';
+const _wk32 = wzKind;
+wzKind = function (k) {
+  const s = WZ.shipId ? ship(WZ.shipId) : null;
+  if (s && (k === '出港' || k === '出港預報')) {
+    if (k === '出港預報' && !isCargo32(s)) { toast(`${esc(s.name)} 是${esc(s.type)}，照原本流程不用出港預報，直接辦出港申請`); k = '出港'; }
+    const L = activeV12(s.id);
+    if (!L.length) { WZ.kind = ''; WZ.step = 2; WZ.err = ''; wzDraw(); toast(`${esc(s.name)} 目前沒有進港已核准、還沒出港的航次，還不能申請${k === '出港' ? '出港' : '出港預報'}`); return; }
+    closeModal(); return out32((L.find(v => v.move === '靠泊') || L[0]).id, k);
+  }
+  if (s && k === '進港預報' && !isCargo32(s)) { toast(`${esc(s.name)} 是${esc(s.type)}，照原本流程不用預報，直接辦進港申請`); k = '進港'; }
+  if (s && k === '進港' && IN32SKIP !== s.id) { const L = preOk32(s.id); if (L.length) { closeModal(); return in32(L[0].id); } }
+  IN32SKIP = '';
+  const r = _wk32(k);
+  if (s && k === '進港預報' && WZ.d && !xRoute32(WZ.d.prevPort)) { WZ.d.prevPort = lastX32(s) || '廈門'; wzDraw(); }
+  return r;
+};
+const _wc32 = wzCheck;
+wzCheck = function () {
+  const e = _wc32(); WZ.pre32 = ''; if (e) return e;
+  const k = WZ.kind, d = WZ.d, s = ship(WZ.shipId);
+  if (k === '進港預報' && !needPre32(s, d.prevPort)) { WZ.pre32 = 'in'; return `從「${d.prevPort}」來是${rtN32(d.prevPort)}，不用預報。照原本流程，只有貨船從兩岸（小三通航線）或國際航線來才要預報，請改辦進港申請。`; }
+  if (k === '進港' && needPre32(s, d.prevPort)) {
+    const pend = S.voyages.filter(v => v.shipId === s.id && !v.actualOut).map(v => live32(ak32(v.id, '進港預報'))).find(p => p && p.status === '待審');
+    WZ.pre32 = pend ? 'wait' : 'pre';
+    return pend ? `${s.name} 的進港預報還在審核中，核准後才能正式申請（預報資料會自動帶入）。` : `${s.name} 從「${d.prevPort}」來（${rtN32(d.prevPort)}），照原本流程要先辦進港預報，預報核准後再正式申請。`;
+  }
+  return '';
+};
+function wzSw32(k) { const d0 = { ...WZ.d }; WZ.err = ''; WZ.pre32 = ''; wzKind(k); if (WZ.kind !== k || !WZ.d) return; ['day', 'hm', 'oday', 'ohm', 'stay', 'prevPort', 'nextPort'].forEach(x => { if (d0[x] !== undefined) WZ.d[x] = d0[x]; }); wzDraw(); }
+const _ws32 = wzSubmit;
+wzSubmit = function () {
+  const k = WZ.kind; _ws32();
+  if (k === '進港預報' && isStaff() && $('#modal').classList.contains('on') && /要現在排船席/.test($('#modal .mhead h3')?.textContent || '')) closeModal();
+};
+const _wd32 = wzDraw;
+wzDraw = function () {
+  const r = _wd32.apply(this, arguments);
+  try { wzDeco32(); } catch (e) { console.error(e); }
+  return r;
+};
+function wzDeco32() {
+  const box = $('#modal .wz12'); if (!box) return;
+  box.querySelectorAll('.wz12-ship .tag').forEach(t => { if (t.textContent.trim() === '進出港申請') t.textContent = '進港申請'; });
+  const s = WZ.shipId ? ship(WZ.shipId) : null;
+  if (WZ.step === 2 && s) {
+    const act = activeV12(s.id), inP = act.find(v => v.move === '靠泊'), cargo = isCargo32(s), pre = preOk32(s.id);
+    const tile = (kk, t, dd, ok, why) => `<button class="wz12-tile" ${ok ? `onclick="wzKind('${kk}')"` : 'disabled'}><b>${t}</b><span>${ok ? dd : why}</span></button>`;
+    const T = [cargo && tile('進港預報', '進港預報申請', '從兩岸／國際航線來，先預報', true),
+      tile('進港', '進港申請', pre.length ? '進港預報已核准，資料自動帶入' : cargo ? '國內線直接申請；兩岸／國際要先預報' : '客船、小船直接申請', true),
+      tile('移泊', '移泊申請', '在港內換船席', !!inP, '船沒有靠泊中'),
+      cargo && tile('出港預報', '出港預報申請', '要開往兩岸／國際航線，先預報', act.length, '進港核准後才能申請'),
+      tile('出港', '出港申請', cargo ? '國內線直接申請；兩岸／國際要先預報' : '進港核准後申請出港', act.length, '進港核准後才能申請')].filter(Boolean).join('');
+    const tl = box.querySelector('.wz12-tiles'); if (tl) { tl.innerHTML = T; tl.classList.add('t32'); }
+    box.querySelector('.wz12-pre')?.remove();
+  }
+  if (WZ.step === 3 && s && WZ.kind && WZ.kind.startsWith('進港') && isCargo32(s) && !box.querySelector('.hint32')) {
+    const row = [...box.querySelectorAll('.wz12-row')].find(x => x.querySelector('input[list="ports12"], .ps26, .pi26'));
+    const h = WZ.kind === '進港預報' ? '進港預報：前一港要是<b>兩岸（小三通航線）或國際航線</b>的港口；國內線（台金航線）不用預報。' : '貨船從<b>兩岸（小三通航線）或國際航線</b>來，要先辦進港預報；從<b>國內線（台金航線）</b>來，直接申請。';
+    if (row) row.insertAdjacentHTML('afterend', `<div class="hint32">${h}</div>`);
+  }
+  const er = box.querySelector('.wz12-err');
+  if (er && WZ.err && (WZ.pre32 === 'pre' || WZ.pre32 === 'in') && !er.querySelector('.sw32')) er.insertAdjacentHTML('beforeend', ` <button class="btn s sw32" onclick="wzSw32('${WZ.pre32 === 'pre' ? '進港預報' : '進港'}')">改辦${WZ.pre32 === 'pre' ? '進港預報' : '進港申請'}</button>`);
+}
+
+// ---------- 5. 申請卡片（5 張，依舊系統計畫名稱）＋原本流程說明＋下一步要辦 ----------
+pe30Cards = function () {
+  const staff = stf30(), ships = visibleShips(), act = x => activeV12(x.id).length > 0;
+  const C = [['進港預報計畫', '進港預報', '進港預報申請', '貨船從兩岸／國際航線來，先預報', ships.filter(isCargo32).length, '沒有貨船（客船、小船不用預報）'],
+    ['進港航行計畫', '進港', '進港申請', '預報核准後正式申請；客船、國內線直接申請', ships.length, '沒有可申請的船'],
+    ['移泊航行計畫', '移泊', '移泊申請', '靠泊中的船換船席', ships.filter(x => okShip29('移泊', x.id)).length, NOSHIP29['移泊']],
+    ['出港預報計畫', '出港預報', '出港預報申請', '貨船要開往兩岸／國際航線，先預報', ships.filter(x => isCargo32(x) && act(x)).length, '沒有進港已核准的貨船'],
+    ['出港航行計畫', '出港', '出港申請', '預報核准後正式申請；客船、國內線直接申請', ships.filter(act).length, '沒有進港已核准的船']];
+  const flow = `<div class="fl32"><b>原本流程</b><span>預報申請</span><i>›</i><span>港務處審核，產出<u>預報單</u></span><i>›</i><span class="x">向海關、移民署、疾管署報關檢疫</span><i>›</i><span>正式申請（預報資料自動帶入）</span><i>›</i><span>港務處審核，產出<u>報告單</u></span><i>›</i><span class="x">持報告單向岸巡申請檢查</span>
+    <div class="nb32">要預報：<b>貨船</b>走兩岸（小三通航線）或國際航線　｜　不用預報：客船、小船、國內線（台金航線），直接正式申請　｜　進港、出港分開申請</div></div>`;
+  return `<div class="pe30c c32"><div class="hd">${staff ? '代申請：點一下直接開始（幫業者填單，送出就核准）' : '要申請什麼？點一下直接開始'}</div>${flow}
+    <div class="cs c5">${C.map(([g, k, t, sub, n, no]) => `<a class="cd ${n ? '' : 'off'}" ${n ? `onclick="pe30Ap('${k}')"` : ''}><small>${g}</small><b>${staff ? t.replace('申請', '代申請') : t}</b><span>${n ? sub : no}</span></a>`).join('')}</div>${todo32()}</div>`;
+};
+function todo32() {
+  if (stf30() || ro30()) return '';
+  const ids = new Set(visibleShips().map(s => s.id));
+  const L = S.voyages.filter(v => ids.has(v.shipId)).map(v => [v, next32(v)]).filter(([, x]) => x).sort((a, b) => dT15(a[0]) - dT15(b[0]));
+  if (!L.length) return '';
+  return `<div class="td32"><b>下一步要辦（${L.length}）</b><div class="tl32">${L.slice(0, 6).map(([v, x]) => `<a onclick="go32('${v.id}','${x[0]}')"><span><b>${esc(ship(v.shipId).name)}</b><small>${esc(v.code)}｜${['in', 'preIn', 'inEdit'].includes(x[0]) ? fmtS(v.inTime) + ' 進港' : fmtS(v.outTime) + ' 出港'}</small></span><em>${esc(x[1])} ›</em></a>`).join('')}</div>${L.length > 6 ? `<small class="more32">還有 ${L.length - 6} 筆，可在下方「我的申請單」點開辦理</small>` : ''}</div>`;
+}
+function go32(vid, k) {
+  const v = voy(vid); if (!v) return; AC15 = null; const F = fl32(v); closeModal();
+  if (k === 'in') return in32(vid);
+  if (k === 'preIn') return F.pi ? openApp('進港預報', F.pi.id) : null;
+  if (k === 'inEdit') return F.m ? openApp('進港', F.m.id) : null;
+  if (k === 'preOut') return out32(vid, '出港預報');
+  if (k === 'out') return out32(vid, '出港');
+}
+function wd32(id, t) {
+  const a = S.apps.find(x => x.id === id); if (!a || a.status !== '待審' || !confirm(`撤回這張${t}？`)) return;
+  closeModal(); approve([id], '註銷', '申請人撤回'); AC15 = null;
+}
+
+// ---------- 6. 表單共用 ----------
+let F32 = null;
+const fld32 = (D, k, lbl, type, o = {}) => {
+  const x = D[k]; let inp;
+  if (type === 'dt') inp = `<input type="datetime-local" data-k="${k}" data-t="dt" value="${toInput(x)}">`;
+  else if (type === 'num') inp = num32(D, k);
+  else if (type === 'sel') inp = `<select data-k="${k}" data-t="text">${o.opts.map(y => `<option ${y === x ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select>`;
+  else if (type === 'port') inp = `<input list="ports12" data-k="${k}" data-t="text" value="${esc(x || '')}">`;
+  else inp = `<input data-k="${k}" data-t="text" value="${esc(x ?? '')}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}>`;
+  return `<div class="f ${o.full ? 'full' : ''}"><label>${esc(lbl)}${o.req ? '<span class="req">*</span>' : ''}${o.unit ? `<small>（${o.unit}）</small>` : ''}</label>${inp}</div>`;
+};
+const num32 = (D, k) => `<input type="number" min="0" step="any" inputmode="decimal" data-k="${k}" data-t="num" value="${D[k] ?? ''}">`;
+const tb32 = (D, cols, rows) => `<div class="tw32"><table class="tb32"><tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${rows.map(([l, ks]) => `<tr><th>${l}</th>${ks.map(k => `<td>${num32(D, k)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function rd32(root) { const o = {}; root.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k, t = el.dataset.t, x = el.value; o[k] = t === 'dt' ? fromInput(x) : t === 'num' ? (x === '' ? '' : Number(x)) : String(x || '').trim(); }); return o; }
+function wire32() {
+  const root = $('#modal .o32'); if (!root || !F32 || !F32.base) return; const base = F32.base;
+  const same = (a, b) => ((a === '' || a == null) && (b === '' || b == null)) || String(a) === String(b);
+  const upd = () => { const o = rd32(root); root.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k; if (k in base) el.classList.toggle('chg32', !same(o[k], base[k])); });
+    root.querySelectorAll('.f').forEach(w => w.classList.toggle('chg32', !!w.querySelector('[data-k].chg32')));
+    const n = root.querySelectorAll('[data-k].chg32').length, c = $('#modal .cnt32'); if (c) c.textContent = n ? `已修改 ${n} 個欄位` : '沒有修改'; };
+  root.addEventListener('input', upd); root.addEventListener('change', upd); upd();
+}
+function attTbl32() {
+  if (!F32) return '';
+  return `<table class="it15 att17">${F32.kinds.map(k => { const f = F32.att.filter(x => x.kind === k), rq = F32.req.includes(k);
+    return `<tr class="${rq && !f.length ? 'need32' : ''}"><td><b>${k}</b>${rq ? '<span class="req">*</span>' : ''}</td><td>${f.map(x => `${esc(x.name)}${x.size ? ` <small class="muted">${kb17(x.size)}</small>` : x.gen ? ' <small class="muted">展示用範例</small>' : ''} <a class="del17" onclick="attDel32('${x.id}')">移除</a>`).join('<br>') || '<span class="muted">未上傳</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">${rq && !f.length ? `<button class="btn s" onclick="attGen32('${k}')">用範例檔</button> ` : ''}<label class="btn s">選擇檔案<input type="file" hidden onchange="attUp32('${k}',this)"></label></td></tr>`; }).join('')}</table>`;
+}
+function attDraw32() { const el = $('#att32'); if (el && F32) el.innerHTML = attTbl32(); }
+function attUp32(kind, inp) { const f = inp.files[0]; if (!f || !F32) return; const id = 'f' + uid() + uid(); FDB17.put(id, f).then(() => { if (!F32) return; F32.att.push({ id, kind, name: f.name, size: f.size, type: f.type }); attDraw32(); }); }
+function attDel32(id) { if (!F32) return; F32.att = F32.att.filter(x => x.id !== id); attDraw32(); }
+function attGen32(kind) { if (!F32) return; F32.att.push({ id: 'gen-' + uid() + uid(), kind, name: kind.replace(/（.*）/, '') + '（範例）.pdf', size: 0, gen: kind }); attDraw32(); }
+const vyBar32 = (v, s) => `<div class="vy32" style="--c:${shipColor(s)}"><b>${esc(s.name)}</b><span>${esc(s.type)}｜${esc(s.company)}</span><span>航次 <b>${esc(v.code)}</b></span><span>${v.actualIn ? '實際進港 ' + fmtS(v.actualIn) : '預計進港 ' + fmtS(v.inTime)}</span><span>${v.move === '靠泊' ? '靠泊中 ' + esc(berth(v.berthId)?.name || '') : v.actualOut ? '已出港' : v.berthId ? '船席 ' + esc(berth(v.berthId)?.name || '') : '還沒進港'}</span></div>`;
+const plist32 = () => `<datalist id="ports12">${portsList12().map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
+
+// ---------- 7. 正式進港申請（預報核准後，預報資料自動帶入，只要補前一港出港名單） ----------
+function in32(vid) {
+  if (!canEdit()) return; AC15 = null;
+  const v = voy(vid); if (!v) return; const F = fl32(v), s = F.s, p = F.pi;
+  if (!p || p.status !== '通過') { toast('進港預報核准後才能正式申請'); return; }
+  if (F.m) { doc15(vid); return; }
+  const staff = isStaff(), f = p.f || {};
+  const D = { inTime: f.inTime || v.inTime, outTime: f.outTime || v.outTime, prevPort: f.prevPort || v.prevPort || '', nextPort: f.nextPort || v.nextPort || '', crewTW: f.crewTW ?? 0, crewFR: f.crewFR ?? 0, paxTW: f.paxTW ?? 0, paxFR: f.paxFR ?? 0, follow: f.follow ?? 0, customsNo: f.customsNo || '', rope: f.rope || '不需要', remark: f.remark || '' };
+  F32 = { mode: 'in', vid, base: { ...D }, att: [], kinds: ['前一港出港名單', ...attKinds17(s)], req: ['前一港出港名單'] };
+  const g = (k, l, t, o) => fld32(D, k, l, t, o);
+  modal(`正式進港申請${staff ? '（港務處代申請）' : ''}　${esc(s.name)}`, `<div class="o32">
+    <div class="from32">依 <b>進港預報 #${p.no}</b> 自動帶入（${esc(rvN25(p))} ${rocD25(rvT25(p))} 核准）。照原本流程，預報核准、向海關／移民署／疾管署報關檢疫後，確定航次要跑再正式申請。<br><b>只要補「前一港出港名單」</b>；時間、人數有變再改，改過的欄位會標黃色。<span class="cnt32"></span></div>
+    ${vyBar32(v, s)}
+    <div class="sec32">進港資訊</div><div class="g32">${g('inTime', '預定進港時間', 'dt', { req: 1 })}${g('outTime', '預定離港時間', 'dt', { req: 1 })}${g('prevPort', '前一港', 'port', { req: 1 })}${g('nextPort', '次一港', 'port', { req: 1 })}${g('customsNo', '海關船隻掛號', 'text', { ph: '尚未取得可先空白' })}${g('rope', '是否需要使用拖船纜繩', 'sel', { opts: ['不需要', '需要'] })}</div>
+    <div class="sec32">人數</div><div class="g32">${g('crewTW', '船員人數（中華民國）', 'num', { req: 1 })}${g('crewFR', '船員人數（外國）', 'num', { req: 1 })}${g('follow', '隨船人員數', 'num')}${g('paxTW', '旅客人數（中）', 'num')}${g('paxFR', '旅客人數（外）', 'num')}</div>
+    <div class="sec32">附件</div><div id="att32">${attTbl32()}</div>
+    <div class="g32">${g('remark', '備註', 'text', { full: 1 })}</div>
+    <details class="pv32"><summary>預報的其他資料（已帶入，不用再填）</summary>${docSecs17(v, s, p, null) || '<div class="muted">無</div>'}</details>
+    <div class="err32" id="err32"></div>${plist32()}</div>`,
+    `<button class="btn lg" onclick="F32=null;closeModal()">取消</button><button class="btn lg" onclick="in32Skip('${s.id}')">改申請其他航次…</button><span style="flex:1"></span><button class="btn p lg" onclick="in32Go()">${staff ? '送出並核准進港' : '送出正式進港申請'}</button>`, true);
+  wire32();
+}
+function in32Skip(sid) { F32 = null; closeModal(); IN32SKIP = sid; wiz15ship(sid, '進港'); }
+function in32Go() {
+  if (!F32 || F32.mode !== 'in') return; const v = voy(F32.vid); if (!v) return; AC15 = null;
+  const F = fl32(v), s = F.s, p = F.pi; if (!p || p.status !== '通過' || F.m) { F32 = null; closeModal(); render(); return; }
+  const root = $('#modal .o32'), o = rd32(root), staff = isStaff(), e = $('#err32');
+  const err = t => { if (e) { e.innerHTML = '⚠ ' + t; e.scrollIntoView({ block: 'nearest' }); } };
+  if (!o.inTime || !o.outTime) return err('請填預定進港、離港時間');
+  if (o.inTime < Date.now() - 3600e3) return err('進港時間已經過了，請改時間');
+  if (o.outTime <= o.inTime) return err('離港時間要晚於進港時間');
+  if (!o.prevPort || !o.nextPort) return err('請填前一港、次一港');
+  if (o.crewTW === '' || o.crewFR === '') return err('請填船員人數（沒有填 0）');
+  if (!F32.att.some(x => x.kind === '前一港出港名單')) return err('請上傳「前一港出港名單」（沒有檔案可先按「用範例檔」）');
+  const now = Date.now(), st = staff ? '通過' : '待審', chg = Object.keys(F32.base).filter(k => String(F32.base[k] ?? '') !== String(o[k] ?? ''));
+  const a = { id: uid(), no: ++S.appSeq, kind: '進港', voyageId: v.id, shipId: s.id, status: st, created: now, applicant: me().name, checked: false,
+    f: { ...(p.f || {}), ...o, port: CP15(), route: routeOf(o.prevPort) }, files: F32.att.map(x => ({ ...x, at: now, by: me().name })), from32: p.id };
+  if (staff) { a.reviewer = me().name; a.reviewed = now; }
+  S.apps.push(a); AC15 = null;
+  if (staff) applyEffects(a); syncVoyage(v);
+  log(staff ? '代申請' : '新增申請', `進港 ${a.no} ${s.name}`, `航次 ${v.code}（依進港預報 ${p.no} 帶入${chg.length ? '，修改 ' + chg.length + ' 項' : ''}）`);
+  if (!staff) notifyRv32('進港申請待審', `${s.name} ${v.code}（依進港預報 ${p.no}）`);
+  F32 = null; save(); closeModal(); A15.st = staff ? '核准' : '待審'; render();
+  toast(staff ? `已建立並核准 ${esc(s.name)} 的正式進港申請 ${a.no}，<a style="color:#fff;text-decoration:underline;cursor:pointer" onclick="rptIn25('${v.id}')">列印船舶進港報告單</a>` : `已送出正式進港申請 ${a.no}，等待港務處審核`, 'ok');
+  if (staff && !v.berthId) offerBerth12(v.id, `已代申請並核准 <b>${esc(s.name)}</b> 的進港申請。`);
+}
+
+// ---------- 8. 出港預報申請／出港申請（欄位同舊系統出港申請單：船員、旅客、郵件、貨物、貨櫃） ----------
+const OATT32 = { small: ['船員名單', '其他附件'], ferry: ['船員名單', '旅客名單（上船名單）', '其他附件'], full: ['船員名單', '艙單', '其他附件'] };
+const OK32 = ['outTime', 'nextPort', 'dest', 'manager', 'customsNo', 'crewATW', 'crewAFR', 'crewBTW', 'crewBFR', 'follow', 'paxOrigTW', 'paxOrigFR', 'paxOffTW', 'paxOffFR', 'paxOnTW', 'paxOnFR',
+  'mailO', 'mailD', 'mailL', 'dryO', 'dryD', 'dryL', 'liqO', 'liqD', 'liqL', 'bulkO', 'bulkD', 'bulkL', 'cLOn', 'cLOt', 'cLDn', 'cLDt', 'cLLn', 'cLLt', 'cEOn', 'cEOt', 'cEDn', 'cEDt', 'cELn', 'cELt', 'dangerQty', 'dangerKind', 'remark'];
+function outDef32(v, s, mf) {
+  const ct = +mf.crewTW || +s.crewTW || 0, cf = +mf.crewFR || +s.crewFR || 0, D = {};
+  OK32.forEach(k => D[k] = '');
+  return Object.assign(D, { outTime: v.outTime, nextPort: v.nextPort || mf.nextPort || '', dest: v.nextPort || mf.nextPort || '', manager: mf.manager || s.manager || '', customsNo: mf.customsNo || '',
+    crewATW: Math.ceil(ct / 3), crewAFR: 0, crewBTW: ct - Math.ceil(ct / 3), crewBFR: cf, follow: +mf.follow || 0, paxOrigTW: 0, paxOrigFR: 0, paxOffTW: 0, paxOffFR: 0, paxOnTW: 0, paxOnFR: 0 });
+}
+function pick32(f) {
+  const o = {}; OK32.forEach(k => { if (f && k in f && f[k] !== undefined) o[k] = f[k]; });
+  if (f && !('paxOnTW' in f) && 'paxTW' in f) { o.paxOnTW = f.paxTW; o.paxOnFR = f.paxFR; }
+  if (f && !('dryO' in f) && f.cargoT) o.dryO = f.cargoT;
+  return o;
+}
+function out32(vid, kind, ov) {
+  if (!canEdit()) return; AC15 = null; const v = voy(vid); if (!v) return;
+  const F = fl32(v), s = F.s, staff = isStaff(), md = mode(s);
+  if (!F.m || F.m.status !== '通過' || v.status !== '通過') { toast('進港申請核准後，才能申請出港預報或出港'); return; }
+  if (v.actualOut) { toast('這艘船已經出港'); return; }
+  if (kind === '出港預報' && !isCargo32(s)) kind = '出港';
+  if (kind === '出港預報' && F.o && F.o.status !== '退回') { toast('這個航次已經送出出港申請，不用再預報'); doc15(vid); return; }
+  if (kind === '出港預報' && F.po && F.po.status === '通過') { toast('出港預報已核准，請辦正式出港申請（預報資料自動帶入）'); kind = '出港'; }
+  if (kind === '出港' && F.o && F.o.status === '通過' && !staff) { toast('這個航次的出港申請已經核准；要改出港時間，請在單據裡按「申請改出港時間」'); doc15(vid); return; }
+  const ex = kind === '出港預報' ? F.po : F.o, fromPre = kind === '出港' && !!F.po && F.po.status === '通過';
+  const mf = F.m.f || {}, D = { ...outDef32(v, s, mf), ...(fromPre ? pick32(F.po.f) : {}), ...(ex ? pick32(ex.f) : {}), ...(ov || {}) };
+  F32 = { mode: 'out', vid, kind, base: fromPre ? { ...outDef32(v, s, mf), ...pick32(F.po.f) } : null, att: (ex ? filesOf17(ex) : fromPre ? filesOf17(F.po) : []).map(x => ({ ...x })), kinds: OATT32[md] || OATT32.full, req: [] };
+  const g = (k, l, t, o) => fld32(D, k, l, t, o), arrived = !!v.actualIn || v.move === '靠泊', L = activeV12(s.id);
+  const kn = kind === '出港預報' ? '出港預報申請' : fromPre ? '正式出港申請' : '出港申請', light = md !== 'full';
+  const note = kind === '出港預報' ? `照原本流程：出港預報核准後產出<b>出港預報單</b> → 向海關、移民署、疾管署報關檢疫 → 確定要開航再辦<b>正式出港申請</b>（預報資料自動帶入）。只有貨船要開往兩岸（小三通航線）或國際航線才要預報。`
+    : fromPre ? `依 <b>出港預報 #${F.po.no}</b> 自動帶入（${esc(rvN25(F.po))} ${rocD25(rvT25(F.po))} 核准）。<b>只要改有變動的資料</b>，改過的欄位會標黃色。<span class="cnt32"></span>`
+    : isCargo32(s) ? '貨船開往<b>兩岸（小三通航線）或國際航線</b>要先辦出港預報；開往<b>國內線（台金航線）</b>直接申請。核准後產出<b>出港報告單</b>。' : `${esc(s.type)}不用預報，直接申請出港。核准後產出<b>出港報告單</b>。`;
+  const vsel = L.length > 1 ? `<div class="vs32"><span>選航次</span>${L.map(x => `<button class="${x.id === vid ? 'on' : ''}" onclick="out32('${x.id}','${kind}')">${esc(x.code)}<small>${fmtS(dT15(x))} 進港${x.move === '靠泊' ? '・靠泊中' : ''}</small></button>`).join('')}</div>` : '';
+  const goods = `<div class="sec32">郵件數</div>${tb32(D, ['原有件數', '卸下數', '裝船數'], [['郵件（件）', ['mailO', 'mailD', 'mailL']]])}
+    <div class="sec32">貨物（公噸）</div>${tb32(D, ['原載貨', '卸貨', '裝貨'], [['乾貨', ['dryO', 'dryD', 'dryL']], ['液體', ['liqO', 'liqD', 'liqL']], ['散裝', ['bulkO', 'bulkD', 'bulkL']]])}
+    <div class="sec32">貨櫃</div>${tb32(D, ['原載', '卸', '裝'], [['載貨（個）', ['cLOn', 'cLDn', 'cLLn']], ['載貨（噸）', ['cLOt', 'cLDt', 'cLLt']], ['空櫃（個）', ['cEOn', 'cEDn', 'cELn']], ['空櫃（噸）', ['cEOt', 'cEDt', 'cELt']]])}
+    <div class="g32">${g('dangerQty', '危險品數量', 'num')}${g('dangerKind', '危險品種類', 'text')}</div>`;
+  modal(`${kn}${staff ? '（港務處代申請）' : ''}　${esc(s.name)}`, `<div class="o32">
+    <div class="from32">${note}</div>${vsel}${vyBar32(v, s)}
+    ${kind === '出港' && !arrived ? '<div class="hint32">船還沒進港：可以先送出，港務處會在船靠泊後審核出港。</div>' : ''}
+    <div class="sec32">出港資訊</div><div class="g32">${g('outTime', '預定出港時間', 'dt', { req: 1 })}${g('nextPort', '次一港', 'port', { req: 1 })}${g('dest', '目的港', 'port')}${g('customsNo', '海關船隻掛號', 'text', { ph: '尚未取得可先空白' })}${g('manager', '承租人或經理人姓名地址', 'text', { full: 1 })}</div>
+    <div class="two32"><div><div class="sec32">船員數<span class="req">*</span></div>${tb32(D, ['中華民國', '外國'], [['甲級船員', ['crewATW', 'crewAFR']], ['乙級船員', ['crewBTW', 'crewBFR']]])}<div class="g32 g1">${g('follow', '隨船人員數', 'num')}</div></div>
+      <div><div class="sec32">旅客人數</div>${tb32(D, ['中', '外'], [['原有旅客', ['paxOrigTW', 'paxOrigFR']], ['下船旅客', ['paxOffTW', 'paxOffFR']], ['上船旅客', ['paxOnTW', 'paxOnFR']]])}</div></div>
+    ${light ? `<details class="pv32"><summary>郵件、貨物、貨櫃、危險品（${md === 'ferry' ? '客船' : '小船'}通常免填）</summary>${goods}</details>` : goods}
+    <div class="sec32">附件</div><div id="att32">${attTbl32()}</div>
+    <div class="g32">${g('remark', '備註', 'text', { full: 1 })}</div>
+    <div class="err32" id="err32"></div>${plist32()}</div>`,
+    `<button class="btn lg" onclick="F32=null;closeModal()">取消</button><span style="flex:1"></span><button class="btn p lg" onclick="out32Go()">${staff ? (kind === '出港' && !arrived && !(ex && ex.status === '通過') ? '送出（船靠泊後再核准）' : '送出並核准') : ex && ex.status === '退回' ? '修改後重新送出' : ex && ex.status === '待審' ? '儲存修改' : '送出' + kn}</button>`, true);
+  wire32();
+}
+function out32Sw(k) { if (!F32) return; const o = rd32($('#modal .o32')), vid = F32.vid; out32(vid, k, o); }
+function out32Go() {
+  if (!F32 || F32.mode !== 'out') return; const v = voy(F32.vid); if (!v) return; AC15 = null;
+  const kind = F32.kind, F = fl32(v), s = F.s, staff = isStaff(), o = rd32($('#modal .o32')), e = $('#err32');
+  const err = t => { if (e) { e.innerHTML = '⚠ ' + t; e.scrollIntoView({ block: 'nearest' }); } };
+  if (!o.outTime) return err('請填預定出港時間');
+  if (o.outTime <= dT15(v)) return err(`出港時間要晚於進港時間（${fmtS(dT15(v))}）`);
+  if (!o.nextPort) return err('請填次一港');
+  if (['crewATW', 'crewAFR', 'crewBTW', 'crewBFR'].some(k => o[k] === '')) return err('請填甲級、乙級船員人數（沒有填 0）');
+  if (kind === '出港預報' && !needPre32(s, o.nextPort)) return err(`往「${esc(o.nextPort)}」是${rtN32(o.nextPort)}，不用出港預報，請直接辦出港申請。 <button class="btn s" onclick="out32Sw('出港')">改辦出港申請</button>`);
+  if (kind === '出港' && needPre32(s, o.nextPort) && !(F.po && F.po.status === '通過')) return err(F.po && F.po.status === '待審' ? '這個航次的出港預報還在審核中，核准後才能正式申請出港。' : `往「${esc(o.nextPort)}」是${rtN32(o.nextPort)}，照原本流程貨船要先辦出港預報，核准後再正式申請。 <button class="btn s" onclick="out32Sw('出港預報')">改辦出港預報</button>`);
+  if (!o.dest) o.dest = o.nextPort;
+  const now = Date.now(), arrived = !!v.actualIn || v.move === '靠泊';
+  let a = kind === '出港預報' ? F.po : F.o; const isNew = !a, wasOk = !!a && a.status === '通過';
+  const st = staff ? (wasOk || kind === '出港預報' || arrived ? '通過' : '待審') : '待審';
+  if (!a) { a = { id: uid(), no: ++S.appSeq, kind, voyageId: v.id, shipId: s.id, status: st, created: now, applicant: me().name, checked: false, f: {} }; S.apps.push(a); }
+  const chg = F32.base ? Object.keys(F32.base).filter(k => String(F32.base[k] ?? '') !== String(o[k] ?? '')).length : 0;
+  Object.assign(a.f, o, { port: CP15() }); if (a.f.gt === undefined) a.f.gt = s.gt;
+  a.files = F32.att.map(x => ({ ...x, at: x.at || now, by: x.by || me().name }));
+  if (F32.base && F.po) a.from32 = F.po.id;
+  if (!isNew) { a.status = st; a.reason = ''; if (a.chg) delete a.chg; if (st !== '通過') a.applicant = me().name; }
+  if (st === '通過') { a.reviewer = me().name; a.reviewed = now; applyEffects(a); } else { delete a.reviewer; delete a.reviewed; }
+  AC15 = null; syncVoyage(v);
+  const kn = kind === '出港預報' ? '出港預報' : '出港申請';
+  log(staff ? (isNew ? '代申請' : '修改申請') : isNew ? '新增申請' : '修改後重送', `${kind} ${a.no} ${s.name}`, `航次 ${v.code}${F32.base ? `（依出港預報 ${F.po.no} 帶入，修改 ${chg} 項）` : ''}`);
+  if (st === '待審' && !staff) notifyRv32(`${kn}待審`, `${s.name} ${v.code}`);
+  F32 = null; save(); closeModal(); A15.st = st === '通過' ? '核准' : '待審'; render();
+  const lk = (fn, t) => `<a style="color:#fff;text-decoration:underline;cursor:pointer" onclick="${fn}('${v.id}')">${t}</a>`;
+  toast(st === '通過' ? `已建立並核准${kn} ${a.no}，${kind === '出港預報' ? lk('rptPreOut32', '列印船舶出港預報單') : lk('rptOut25', '列印船舶出港報告單')}`
+    : staff ? `已代申請出港 ${a.no}，船靠泊後再核准` : `已送出${kn} ${a.no}，等待港務處審核${kind === '出港' && !arrived ? '（船靠泊後審核）' : ''}`, 'ok');
+}
+
+// ---------- 9. 進出港單：原本流程進度（進港一列、出港一列）、下一步按鈕、四張單據 ----------
+function track32(v, F) {
+  const sv = a => !a ? 0 : a.status === '通過' ? 2 : a.status === '待審' ? 1 : a.status === '退回' ? -1 : 0, s = F.s;
+  const pd = (fn, t) => `<a class="pd32" onclick="event.stopPropagation();${fn}('${v.id}')">列印${t}</a>`;
+  const row = (title, L, on) => { let n = 0; L.forEach(x => { if (!x.skip) x.n = ++n; }); const cur = on ? L.findIndex(x => !x.done && !x.skip) : -1;
+    return `<div class="tr32"><b class="h32">${title}</b><div class="ss32">${L.map((x, i) => `${i ? '<i class="ar32">›</i>' : ''}<span class="s32 ${x.skip ? 'skip' : x.done ? 'done' : i === cur ? 'cur' : ''}${x.ext ? ' ext' : ''}${x.bad ? ' bad' : ''}">${x.skip ? '' : `<em>${x.done ? '✔' : x.bad ? '!' : x.n}</em>`}<span>${x.t}${x.sub ? `<small>${x.sub}</small>` : ''}</span></span>`).join('')}</div></div>`; };
+  const piS = sv(F.pi), mS = sv(F.m), poS = sv(F.po), oS = sv(F.o), oW = !!F.o && oS === 1 && outWait25(F.o);
+  const IN = F.nIn ? [{ t: '進港預報申請', done: piS > 0, bad: piS < 0, sub: piS < 0 ? '退回：' + esc(F.pi.reason || '請修改後重送') : '業者' },
+    { t: '港務處審核預報', done: piS === 2, sub: piS === 2 ? pd('rptPreIn32', '進港預報單') : '產出進港預報單' },
+    { t: '向海關、移民署、疾管署報關檢疫', ext: 1, done: !!F.m, sub: '系統外' }] : [{ skip: 1, t: '不用預報', sub: why32(s, v.prevPort) }];
+  IN.push({ t: '正式進港申請', done: mS > 0, bad: mS < 0, sub: mS < 0 ? '退回：' + esc(F.m.reason || '請修改後重送') : F.nIn ? '預報資料自動帶入' : '業者' },
+    { t: '港務處審核', done: mS === 2, sub: mS === 2 ? pd('rptIn25', '進港報告單') : '產出進港報告單' },
+    { t: '持報告單向岸巡申請檢查', ext: 1, done: !!v.actualIn, sub: '系統外' },
+    { t: '進港靠泊', done: !!v.actualIn, sub: v.actualIn ? fmtS(v.actualIn) + ' ' + esc(berth(v.berthId)?.name || '') : v.berthId ? '船席 ' + esc(berth(v.berthId)?.name || '') : '港務處回報' });
+  const OUT = F.nOut ? [{ t: '出港預報申請', done: poS > 0, bad: poS < 0, sub: poS < 0 ? '退回：' + esc(F.po.reason || '請修改後重送') : '業者' },
+    { t: '港務處審核預報', done: poS === 2, sub: poS === 2 ? pd('rptPreOut32', '出港預報單') : '產出出港預報單' },
+    { t: '向海關、移民署、疾管署報關檢疫', ext: 1, done: !!F.o, sub: '系統外' }] : [{ skip: 1, t: '不用預報', sub: why32(s, v.nextPort) }];
+  OUT.push({ t: '正式出港申請', done: oS > 0, bad: oS < 0, sub: oS < 0 ? '退回：' + esc(F.o.reason || '請修改後重送') : F.nOut ? '預報資料自動帶入' : mode(s) === 'small' ? '進港時一併申請' : '業者' },
+    { t: '港務處審核', done: oS === 2, sub: oS === 2 ? pd('rptOut25', '出港報告單') : oW ? '船靠泊後審核' : '產出出港報告單' },
+    { t: '持報告單向岸巡申請檢查', ext: 1, done: !!v.actualOut, sub: '系統外' },
+    { t: '出港', done: !!v.actualOut, sub: v.actualOut ? fmtS(v.actualOut) : oS === 2 ? (F.o.checked ? '移民署已檢查，可放行' : '待移民署檢查') : '港務處回報' });
+  const live = v.status !== '停航取消';
+  return `<div class="f32t">${row('進港', IN, live)}${row('出港', OUT, live && mS === 2)}<div class="lg32"><i></i>虛線框：系統外，業者持單據向其他機關辦理</div></div>`;
+}
+rvBox25 = function (vid) {
+  const v = voy(vid); if (!v) return ''; AC15 = null; const F = fl32(v);
+  const raw = k => ak32(vid, k), pi = raw('進港預報'), m = raw('進港'), po = raw('出港預報'), o = raw('出港');
+  if (!pi && !m && !po && !o) return '';
+  const row = (t, a, doc, fn, wait) => {
+    const st = !a ? '還沒申請' : a.status === '通過' ? '已核准' : a.status === '待審' ? (wait ? '船靠泊後審核' : '待審核') : a.status === '註銷' ? '已撤回' : a.status;
+    const cls = !a ? 't-gray' : a.status === '通過' ? 't-ok' : a.status === '待審' ? (wait ? 't-gray' : 't-wait') : a.status === '退回' ? 't-no' : 't-gray', ok = a && a.status === '通過';
+    return `<tr><td><b>${t}</b>${a ? ` <small class="muted">#${a.no}</small>` : ''}</td><td><span class="tag ${cls}">${st}</span></td><td>${ok ? esc(rvN25(a)) : ''}</td><td>${ok ? rocD25(rvT25(a)) + ' ' + fmtT(rvT25(a)) : ''}</td>
+      <td style="text-align:right">${ok ? `<button class="btn s ${fn === 'rptIn25' || fn === 'rptOut25' ? 'p' : ''}" onclick="${fn}('${vid}')">列印${doc}</button>` : `<span class="muted small">${a && a.status === '待審' ? '核准後可列印' : ''}</span>`}</td></tr>`;
+  };
+  const R = [];
+  if (F.nIn || pi) R.push(row('進港預報', pi, '進港預報單', 'rptPreIn32'));
+  R.push(row('正式進港申請', m, '進港報告單', 'rptIn25'));
+  if (F.nOut || po) R.push(row('出港預報', po, '出港預報單', 'rptPreOut32'));
+  R.push(row('正式出港申請', o, '出港報告單', 'rptOut25', !!o && o.status === '待審' && outWait25(o)));
+  return `<div class="d15-sec rv25"><h5>審核紀錄與單據（照原本流程：預報 → 正式申請；進港、出港分開申請、分開審核）</h5><table class="it15"><tr><th>項目</th><th>狀態</th><th>簽證人員</th><th>簽證日期</th><th>單據</th></tr>${R.join('')}</table></div>`;
+};
+function outSec32(a, title) {
+  const f = a.f || {}, n = x => (x === '' || x == null) ? '—' : esc(x), pr = (x, y) => `中 ${n(x)}｜外 ${n(y)}`, tr = (x, y, z) => `${n(x)}／${n(y)}／${n(z)}`;
+  const kv = [['預定出港時間', esc(fmtS(f.outTime))], ['次一港', n(f.nextPort)], ['目的港', n(f.dest || f.nextPort)], ['海關船隻掛號', n(f.customsNo)], ['承租人或經理人', n(f.manager)],
+    ['甲級船員', pr(f.crewATW, f.crewAFR)], ['乙級船員', pr(f.crewBTW, f.crewBFR)], ['隨船人員', n(f.follow)],
+    ['原有旅客', pr(f.paxOrigTW, f.paxOrigFR)], ['下船旅客', pr(f.paxOffTW, f.paxOffFR)], ['上船旅客', pr(f.paxOnTW ?? f.paxTW, f.paxOnFR ?? f.paxFR)],
+    ['郵件 原有／卸下／裝船', tr(f.mailO, f.mailD, f.mailL)], ['乾貨 原載／卸／裝', tr(f.dryO, f.dryD, f.dryL)], ['液體 原載／卸／裝', tr(f.liqO, f.liqD, f.liqL)], ['散裝 原載／卸／裝', tr(f.bulkO, f.bulkD, f.bulkL)],
+    ['貨櫃載貨（個／噸）', `原載 ${n(f.cLOn)}／${n(f.cLOt)}　卸 ${n(f.cLDn)}／${n(f.cLDt)}　裝 ${n(f.cLLn)}／${n(f.cLLt)}`], ['空櫃（個／噸）', `原載 ${n(f.cEOn)}／${n(f.cEOt)}　卸 ${n(f.cEDn)}／${n(f.cEDt)}　裝 ${n(f.cELn)}／${n(f.cELt)}`],
+    ['危險品', f.dangerQty ? `${n(f.dangerKind)} ${n(f.dangerQty)}` : '—'], ['備註', n(f.remark)]];
+  const fs = filesOf17(a);
+  return `<details class="d15-more"><summary>${title}<small>#${a.no}</small></summary><div class="g15">${kv.map(([k, x]) => `<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>
+    ${fs.length ? `<div class="fa32">附件：${fs.map(x => `<a class="clr" onclick="viewAtt17('${a.id}','${x.id}')">${esc(x.kind)}：${esc(x.name)}</a>`).join('　')}</div>` : ''}</details>`;
+}
+const _d32 = doc15;
+doc15 = function (vid) {
+  const r = _d32.apply(this, arguments);
+  try { deco32(vid); } catch (e) { console.error(e); }
+  return r;
+};
+function deco32(vid) {
+  const box = $('#modal .d15'), v = voy(vid); if (!box || !v) return; AC15 = null;
+  const F = fl32(v), staff = isStaff() && canEdit(), op = !isStaff() && canEdit(), s = F.s;
+  const st = box.querySelector('.d15-steps'); if (st) st.outerHTML = track32(v, F);
+  $('#modal').querySelectorAll('.mp22').forEach(b => { if (b.textContent.includes('港區動態圖地圖')) b.textContent = b.textContent.replace('港區動態圖地圖', '港區動態圖'); });
+  let acts = box.querySelector('.d15-acts');
+  if (!acts) { box.querySelector('.f32t')?.insertAdjacentHTML('afterend', '<div class="d15-acts"></div>'); acts = box.querySelector('.d15-acts'); }
+  if (acts) {
+    acts.querySelectorAll('button').forEach(b => { const t = b.textContent.trim(); if (/^列印(進港|出港)報告單$/.test(t)) b.remove(); else if (/改出港時間$/.test(t) && !(F.o && F.o.status === '通過')) b.remove(); });
+    const nx = next32(v), B = [];
+    if (nx && (staff || op)) B.push(`<button class="btn p lg nx32" onclick="go32('${vid}','${nx[0]}')">${staff && !nx[1].startsWith('修改') ? '代申請：' : ''}${nx[1]} ›</button>`);
+    if ((staff || op) && F.pi && F.pi.status === '待審' && !F.m) B.push(`<button class="btn lg" onclick="go32('${vid}','preIn')">修改進港預報</button>`);
+    if ((staff || op) && F.po && F.po.status === '待審') B.push(`<button class="btn lg" onclick="go32('${vid}','preOut')">修改出港預報</button>`);
+    if ((staff || op) && F.o && F.o.status === '待審' && !F.o.chg && !v.actualOut) B.push(`<button class="btn lg" onclick="go32('${vid}','out')">修改出港申請</button>`);
+    acts.insertAdjacentHTML('afterbegin', B.join(''));
+  }
+  const ft = $('#modal .mfoot');
+  if (op && ft) {
+    const W = []; if (F.pi && F.pi.status === '待審' && !F.m) W.push(['進港預報', F.pi.id]); if (F.po && F.po.status === '待審') W.push(['出港預報', F.po.id]); if (F.o && F.o.status === '待審' && !F.o.chg && mode(s) !== 'small') W.push(['出港申請', F.o.id]);
+    W.forEach(([t, id]) => ft.insertAdjacentHTML('afterbegin', `<button class="btn r" onclick="wd32('${id}','${t}')">撤回${t}</button>`));
+  }
+  // 資料：預報資料、出港申請資料（取代原本「出港資料」）
+  [...box.querySelectorAll('details.d15-more')].forEach(d => { const t = d.querySelector('summary')?.childNodes[0]?.nodeValue?.trim(); if (t === '出港資料') d.remove(); });
+  const H = [];
+  if (F.pi && !F.m) H.push(`<div class="d15-sec sec32b"><h5>進港預報資料<small>#${F.pi.no}</small></h5>${docSecs17(v, s, F.pi, null)}</div>`);
+  if (F.po) H.push(outSec32(F.po, '出港預報資料'));
+  if (F.o && F.o.f && (F.o.f.crewATW !== undefined || F.o.f.outTime)) H.push(outSec32(F.o, mode(s) === 'small' ? '出港資料（進港時一併申請）' : '出港申請資料'));
+  const hist = box.querySelector('details.d15-more:last-of-type'), anchor = [...box.querySelectorAll('.d15-sec')].find(x => /申請項目/.test(x.querySelector('h5')?.textContent || ''));
+  if (H.length) (anchor || hist)?.insertAdjacentHTML('afterend', H.join(''));
+  // 申請項目表：預報的時間欄
+  if (anchor) anchor.classList.add('it32');
+  if (anchor) anchor.querySelectorAll('tr').forEach(tr => { const no = (tr.children[1]?.textContent || '').replace('#', '').trim(), a = no && S.apps.find(x => String(x.no) === no && x.voyageId === vid); if (a && a.kind === '出港預報' && tr.children[2]) tr.children[2].textContent = '出港 ' + fmtS(a.f.outTime); if (a && a.kind === '出港' && !a.chg && tr.children[0]) tr.children[0].innerHTML = `<b>${a.from32 ? '正式出港' : '出港'}</b>`; if (a && a.kind === '進港' && tr.children[0]) tr.children[0].innerHTML = `<b>${a.from32 ? '正式進港' : '進港'}</b>`; });
+}
+
+// ---------- 10. 審核清單：預報分成「進港預報」「出港預報」 ----------
+function post32() {
+  document.querySelectorAll('#view .r15.rv, #view .rv21').forEach(r => {
+    const t = r.querySelector('.tag.t-wait'); if (!t || t.textContent.trim() !== '預報') return;
+    const mm = (r.getAttribute('onclick') || r.querySelector('[onclick*="doc15("]')?.getAttribute('onclick') || '').match(/doc15\('([^']+)'\)/); if (!mm) return;
+    const ps = pend15(mm[1]); t.textContent = ps.some(a => a.kind === '進港預報') ? '進港預報' : ps.some(a => a.kind === '出港預報') ? '出港預報' : '預報';
+  });
+}
+const _rd32 = render;
+render = function () {
+  try { if (typeof S !== 'undefined' && S && S.apps && S.voyages && mig32()) save(); } catch (e) { console.warn(e); }
+  const r = _rd32.apply(this, arguments);
+  try { post32(); } catch (e) { console.error(e); }
+  return r;
+};
+
+// ---------- 11. 四張單據 ----------
+// 進港預報單：沿用進港報告單格式（目前沒有進港預報單範本，待港務處確認）
+function arrRpt32(v, a, pre) {
+  const s = ship(v.shipId), f = { ...(a.f || {}) }, V = x => `<span class="v">${x ?? ''}</span>`, rt = rvT25(a), nat = s.nation || '中華民國', d = new Date(rt);
+  const title = pre ? '船舶進港預報單' : '船舶進港報告單', no = `KMI${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${String(a.no).padStart(6, '0')}`;
+  const crew = (+f.crewTW || 0) + (+f.crewFR || 0), pax = (+f.paxTW || 0) + (+f.paxFR || 0), inT = f.inTime || v.inTime, outT = pre ? (f.outTime || v.outTime) : v.outTime;
+  const nt = pre ? `附註：　1.本預報單於船舶抵港前由船長、輪船公司或船務代理行填報，供向海關、移民署、疾管署等單位辦理報關、檢疫。<br>　　　　2.航次確定後，請於系統辦理正式進港申請（預報資料自動帶入），經港務處審核後產出船舶進港報告單。<br>　　　　3.航次：${esc(v.code)}<br>　　　　4.備註：${esc(f.remark || '')}`
+    : `附註：　1.進港報告單於船舶抵埠時由船長、輪船公司或船務代理行詳細填報本單。<br>　　　　2.船舶進港後需將航海日誌簿、進港報告單及船舶各項文書，報請當地航政機關查驗檢證。<br>　　　　3.航次：${esc(v.code)}<br>　　　　4.備註：${esc(f.remark || (s.type === '小三通客船' ? '除旅客行李外，無載運其他貨物。' : ''))}`;
+  const body = `<h1>${title}</h1><div>SHIPS ARRIVING REPORT</div><div class="no">編號：${no}</div>
+  <table class="r"><colgroup>${Array.from({ length: 8 }, () => '<col style="width:12.5%">').join('')}</colgroup>
+  <tr><td colspan="2">船名　${V(esc(s.name))}<br>船舶統一編號　${V(esc(s.regNo || String(10000 + (s.cum || 0) % 9000).padStart(6, '0')))}</td><td colspan="2">國籍 Nationality<br>${V(esc(nat))}</td><td colspan="2">船籍港 Port of Registry<br>${V(esc(s.regPort || (nat === '中華民國' ? '高雄' : '廈門')))}</td><td colspan="2" rowspan="4" class="st">${stamp25(rt)}</td></tr>
+  <tr><td colspan="2">總長度 L. O. A.<br>${f.len ? V(f.len + '公尺') : ''}</td><td colspan="2">垂線間長 L. B. P.</td><td colspan="2">型寬 Breadth<br>${f.width ? V(f.width + '公尺') : ''}</td></tr>
+  <tr><td colspan="2">載重噸 D. W. T.</td><td colspan="2">總噸 G. R. T.<br>${V((f.gt || s.gt) + '噸')}</td><td colspan="2">淨噸 N. R. T.<br>${V(Math.round((f.gt || s.gt) * .35) + '噸')}</td></tr>
+  <tr><td>建造年份<br>Year Built<br>${V(s.built || '')}</td><td>船速<br>Speed</td><td colspan="2">船書船速<br>Speed Registered<br>${f.speed ? V(f.speed + '浬') : ''}</td><td colspan="2">本航次平均船速(浬)<br>Average speed current voyage<br>${f.avgSpeed ? V(f.avgSpeed) : ''}</td></tr>
+  <tr><td colspan="2">呼號<br>Signal letters<br>${V(esc(s.callSign || ''))}</td><td colspan="4">到港時吃水<br>Draft on 前 ${V((f.draftF ?? '') + '公尺')}；後 ${V((f.draftA ?? '') + '公尺')}<br>Arrival F.　英尺；A.英尺</td><td colspan="2">檢查證書日期至<br>Cert. Expires<br>${f.cert ? V(esc(f.cert)) : ''}</td></tr>
+  <tr style="height:70px"><td colspan="4">船舶種類 Kinds of Ships<br><br>${V(SHIPK25[s.type] || '其他 Others')}</td><td colspan="4">營運種類 Classification of Ships by Operation<br><br>${V(OPK25[f.opType] || esc(f.opType || ''))}</td></tr>
+  <tr><td colspan="2">出發港及出發時間<br>First port(&amp; date)of voyage<br>${V(esc(f.prevPort || v.prevPort || ''))}</td><td colspan="2">經過前一港名稱<br>Last port of call<br>${V(esc(f.prevPort || v.prevPort || ''))}</td><td colspan="3">航行次一港名稱<br>Next port of call<br>${V(esc(f.nextPort || v.nextPort || ''))}</td><td>目的港<br>Destination<br>${V(PORTN25())}</td></tr>
+  <tr><td colspan="3">進港目的<br>Purpose of call<br>${V(esc(f.purpose || ''))}</td><td colspan="2">靠泊何處<br>To be berthed at<br>${V(esc(berth(v.berthId || f.berthId)?.name || PORTN25()))}</td><td colspan="3">預計出港日<br>E.T.D.<br>${V(ymdh25(outT))}</td></tr>
+  <tr><td colspan="4">到港日期　${V(ymdh25(inT))}<br>Date of arrival Year　Month Date Hour</td><td colspan="4">繫泊日期　${!pre && v.actualIn ? V(ymdh25(v.actualIn)) : ''}<br>Mooring Year　Month Date Hour</td></tr>
+  <tr><td colspan="8" class="c">裝載種類Shipment</td></tr>
+  <tr><td colspan="4">旅客人數 Number of Passengers<br>${V(pax)}</td><td colspan="2" rowspan="2" class="c">貨櫃<br>Containers</td><td colspan="2">載貨：${V(f.ctnFull || '')} 個　${V(f.ctnFullT || '')} 噸<br>LoadedNo.MT</td></tr>
+  <tr><td colspan="4">郵件數(件) Number of Mail(Bags)<br>${f.mail ? V(f.mail) : ''}</td><td colspan="2">空櫃：${V(f.ctnEmpty || '')} 個　　 噸<br>Empty No.MT</td></tr>
+  <tr><td colspan="4">乾貨(公噸) Dry Cargo(MT)<br>${f.dry ? V(f.dry) : ''}</td><td colspan="4" rowspan="2">危險品種類及數量<br>Type, Quantity of Dangerous Cargo<br>${f.dangerQty ? V(esc((f.dangerKind || '') + ' ' + f.dangerQty)) : ''}</td></tr>
+  <tr><td colspan="4">液體(公噸) Liquid Cargo(MT)<br>${f.liquid ? V(f.liquid) : ''}</td></tr>
+  <tr><td colspan="8">船員人數 Crew 共計　${V(crew + '人')}（中 Chinese　${V((+f.crewTW || 0) + '人')}；外 Foreigners　${V((+f.crewFR || 0) + '人')}）</td></tr></table>
+  <div class="ft" style="grid-template-columns:1.2fr 1.6fr 1.3fr 1fr"><span>船長簽名<br>Master</span><span>輪船公司或總代理簽章<br>Ships Owner Agents</span><span>簽證人員：${esc(rvN25(a))}<br>簽證日期：${rocD25(rt)}</span><span>填表日期Date<br>${rocC25(a.created || rt)}</span></div>
+  <div class="nt">${nt}</div>`;
+  rptWin25(`${title}_${s.name}_${v.code}`, body, false); log(`列印${title}`, `${s.name} ${v.code}`, no);
+}
+function rptPreIn32(vid) { AC15 = null; const v = voy(vid), p = v && live32(ak32(vid, '進港預報')); if (!p || p.status !== '通過') { toast('進港預報核准後才能列印進港預報單'); return; } arrRpt32(v, p, true); }
+// 出港預報單、出港報告單：同一個格式（依港務處提供的範本），預報單「靠泊何處」填金門港口與繫泊日期，報告單照範本填次一港
+function depRpt32(v, a, pre) {
+  const s = ship(v.shipId), m = ak32(v.id, '進港'), mf = (m && m.f) || {}, f = a.f || {}, V = x => `<span class="v">${x ?? ''}</span>`, rt = rvT25(a), nat = s.nation || '中華民國';
+  const title = pre ? '船舶出港預報單' : '船舶出港報告單', N = x => (x === '' || x == null) ? '' : x, Z = x => (x === '' || x == null) ? 0 : x;
+  const cn = (x, y) => `中 Chinese　${V(Z(x))}　人<br>外 Foreigners　${V(Z(y))}　人`, c2 = (x, y) => V(`${N(x)} ／ ${N(y)}`), vv = x => N(x) !== '' ? V(x) : '';
+  const gt = f.gt || mf.gt || s.gt, len = f.len || mf.len || s.len, arr = v.actualIn || mf.inTime || v.inTime, dOnly = t => ymdh25(t).replace(/ \d+ 時 \d+ 分$/, '');
+  const yc = t => `<span class="v" style="white-space:nowrap;font-size:11.5px">${ymdh25(t).replace(/\s+/g, '')}</span>`;
+  const at = pre ? PORTN25() : (f.nextPort || v.nextPort || ''), moor = pre ? (v.actualIn || mf.inTime || v.inTime) : 0;
+  const body = `<h1>${title}</h1><div>SHIPS DEPARTURE REPORT</div>
+  <table class="r"><colgroup>${Array.from({ length: 13 }, () => '<col style="width:7.69%">').join('')}</colgroup>
+  <tr><td colspan="3">船名 Name of Vessel<br>${V(esc(s.name))}</td><td colspan="3">國籍 Nationality<br>${V(esc(nat))}</td><td colspan="2">總噸　${V(gt + '噸')}<br>總長　${len ? V(len + '公尺') : ''}</td><td colspan="2">船籍港 Port of Registry<br>${V(esc(s.regPort || (nat === '中華民國' ? '高雄' : '廈門')))}</td><td colspan="3" rowspan="4" class="st">${stamp25(rt)}</td></tr>
+  <tr><td colspan="3">輪船公司<br>Ship Owner<br>${V(esc(s.company))}</td><td colspan="3">承租人或經理人姓名地址<br>Name &amp; Address of Char. Terers or Agents<br>${f.manager ? V(esc(f.manager)) : ''}</td><td colspan="2">出發港及出發時間<br>First Port(&amp; date)of Voyage<br>${V(PORTN25())}</td><td colspan="2">目的港<br>Destination<br>${V(esc(f.dest || f.nextPort || v.nextPort || ''))}</td></tr>
+  <tr><td colspan="2" rowspan="2">經過前一港名稱<br>Last port of Call<br>${V(esc(mf.prevPort || v.prevPort || ''))}</td><td colspan="2">到港日期　${V(dOnly(arr))}<br>Date &amp; Time of Arrival</td><td colspan="2" rowspan="2">航行次一港名稱<br>Next port of Call<br>${V(esc(f.nextPort || v.nextPort || ''))}</td><td colspan="2">靠泊何處 To be Berthing<br>${V(esc(at))}</td><td colspan="2" rowspan="2">預計出港日期<br>E. T. D.<br>${yc(f.outTime || v.outTime)}<br>Year　Month Date Hour</td></tr>
+  <tr><td>外港<br>Outer Port</td><td>內港<br>Inner Port</td><td colspan="2">繫泊日期　${moor ? yc(moor) : ''}<br>Mooring　Year　Month Date　Hour</td></tr>
+  <tr><td colspan="4" class="c">船員數<br>Number of Crew</td><td colspan="6" class="c">旅客人數<br>Number of Passengers</td><td colspan="3" class="c">郵件數<br>Number of Mail Bags</td></tr>
+  <tr><td colspan="2">甲級船員<br>Officers</td><td colspan="2">乙級船員<br>Crew</td><td colspan="2">原有旅客人數<br>Total on Board</td><td colspan="2">下船旅客人數<br>Disembarking</td><td colspan="2">上船旅客人數<br>Embarking</td><td rowspan="2">原有件數<br>Total<br>${vv(f.mailO)}</td><td rowspan="2">卸下數<br>Discharged<br>${vv(f.mailD)}</td><td rowspan="2">裝船數<br>Loaded<br>${vv(f.mailL)}</td></tr>
+  <tr><td colspan="2">${cn(f.crewATW, f.crewAFR)}</td><td colspan="2">${cn(f.crewBTW, f.crewBFR)}</td><td colspan="2">${cn(f.paxOrigTW, f.paxOrigFR)}</td><td colspan="2">${cn(f.paxOffTW, f.paxOffFR)}</td><td colspan="2">${cn(f.paxOnTW ?? f.paxTW, f.paxOnFR ?? f.paxFR)}</td></tr>
+  <tr><td colspan="3">貨物種類 Cargo</td><td colspan="3">原載貨 Cargo on Board</td><td colspan="3">卸貨 Cargo Dischatged</td><td colspan="4">裝貨 Cargo Loaded</td></tr>
+  ${[['乾貨(公噸) Dry(MT)', f.dryO ?? (f.cargoT || ''), f.dryD, f.dryL], ['液體(公噸) Liquid(MT)', f.liqO, f.liqD, f.liqL], ['散裝(公噸) Bulk(MT)', f.bulkO, f.bulkD, f.bulkL]].map(([t, o, dd, l]) => `<tr style="height:30px"><td colspan="3">${t}</td><td colspan="3">${vv(o)}</td><td colspan="3">${vv(dd)}</td><td colspan="4">${vv(l)}</td></tr>`).join('')}
+  <tr><td rowspan="2" class="c">貨櫃<br>Containers</td><td colspan="2">載貨個 ／ 噸<br>Loaded No. ／ MT</td><td colspan="3">${c2(f.cLOn, f.cLOt)}</td><td colspan="3">${c2(f.cLDn, f.cLDt)}</td><td colspan="4">${c2(f.cLLn, f.cLLt)}</td></tr>
+  <tr><td colspan="2">空櫃個 ／ 噸<br>Empty No. ／ MT</td><td colspan="3">${c2(f.cEOn, f.cEOt)}</td><td colspan="3">${c2(f.cEDn, f.cEDt)}</td><td colspan="4">${c2(f.cELn, f.cELt)}</td></tr></table>
+  <div class="ft" style="grid-template-columns:1.6fr 1.4fr 1.4fr 1fr"><span>船長簽名<br>Master</span><span style="text-align:center">輪船公司或總代理<br>簽　　章<br>出口船務代理行<br>Ships Owner Agents</span><span style="text-align:center">簽證人員：${esc(rvN25(a))}<br>簽證日期：${rocD25(rt)}</span><span style="text-align:right">填表日期　Date<br>${rocC25(a.created || rt)}</span></div>
+  ${pre ? '' : `<div class="nt" style="margin-top:6px">備註：航次 ${esc(v.code)}</div>`}`;
+  rptWin25(`${title}_${s.name}_${v.code}`, body, true); log(`列印${title}`, `${s.name} ${v.code}`, String(a.no));
+}
+function rptPreOut32(vid) { AC15 = null; const v = voy(vid), p = v && live32(ak32(vid, '出港預報')); if (!p || p.status !== '通過') { toast('出港預報核准後才能列印出港預報單'); return; } depRpt32(v, p, true); }
+rptOut25 = function (vid) { AC15 = null; const v = voy(vid), o = v && live32(ak32(vid, '出港')); if (!o || o.status !== '通過') { toast('出港核准後才能列印出港報告單'); return; } depRpt32(v, o, false); };
+
+const _ab32 = showAbout;
+showAbout = function () { _ab32(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V32</b>：進出港申請照原本流程圖調整：貨船走兩岸（小三通航線）或國際航線要先「預報申請 → 港務處審核（產出預報單）」，再「正式申請（預報資料自動帶入）→ 港務處審核（產出報告單）」；客船、小船、國內線（台金航線）不用預報，直接正式申請。進港、出港分開申請、分開審核，可列印船舶進港預報單、進港報告單、出港預報單、出港報告單；單據裡顯示原本流程的進度與下一步。</div>`); };
+
 // ---------- 啟動（移到所有版本程式載入之後） ----------
 try { startApp(); } catch (e) { console.error(e); }
 try { if (me().r2 && sessionStorage.getItem('kmpop26') !== me().id) setTimeout(() => { if (!$('#modal').classList.contains('on')) pop26(me()); }, 700); } catch (e) {}
@@ -10033,6 +10651,99 @@ tr.off30 td{color:#5f6b7a}
 @media (max-width:700px){.cb31 .wz12-q{font-size:16px}#dd31 .do31{flex-wrap:wrap}#dd31 .do31 small{margin-left:22px;width:100%}}
 /* 選單名稱改長，字略縮、留住右邊的 › 與待審數字 */
 #nav a.pe30n{font-size:14px;padding-left:11px;padding-right:4px}#nav a.pe30n .cnt{margin-left:4px;padding:0 6px}#nav a.pe30n .ar29{padding-left:3px}
+</style>
+<style>/* V32 原本流程：進度、卡片、表單 */
+.f32t{display:flex;flex-direction:column;gap:6px;margin:2px 0 10px;padding:10px 12px;border:1px solid #dde3ec;border-radius:10px;background:#fbfcfe}
+.tr32{display:flex;align-items:flex-start;gap:10px}
+.tr32 .h32{flex:0 0 auto;padding:6px 10px;border-radius:8px;background:#0b3a6e;color:#fff;font-size:14px;line-height:1.3;margin-top:2px}
+.ss32{display:flex;flex-wrap:wrap;align-items:center;gap:6px 2px;flex:1;min-width:0}
+.s32{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;background:#f1f4f8;color:#46525f;font-size:13.5px;border:1.5px solid transparent;line-height:1.25}
+.s32 em{font-style:normal;flex:0 0 20px;width:20px;height:20px;border-radius:50%;background:#7f8a98;color:#fff;display:grid;place-items:center;font-size:12px}
+.s32 small{display:block;font-size:12px;color:#55606e;font-weight:400}
+.s32.done{background:#e5f5ec;color:#1b5e37}.s32.done em{background:#1f8a4c}.s32.done small{color:#2d6b45}
+.s32.cur{background:#fff4d6;color:#6f4700;font-weight:700;border-color:#c98a00}.s32.cur em{background:#a86f00}
+.s32.ext{border:1.5px dashed #7f8a98;background:#fff}
+.s32.ext.done{border-color:#1f8a4c;background:#f3fbf6}
+.s32.ext.cur{border-color:#a86f00;background:#fffaf0}
+.s32.bad{background:#fde2e2;color:#8f1c1c;border-color:#c81e1e}.s32.bad em{background:#c81e1e}.s32.bad small{color:#8f1c1c}
+.s32.skip{background:#eef0f3;color:#46525f}
+.ar32{font-style:normal;color:#7f8a98;font-size:16px;padding:0 1px}
+.pd32{color:#0b5cad;text-decoration:underline;cursor:pointer;font-weight:700}
+.lg32{font-size:12.5px;color:#55606e;display:flex;align-items:center;gap:6px;margin-top:2px}
+.lg32 i{display:inline-block;width:22px;height:13px;border:1.5px dashed #7f8a98;border-radius:4px}
+.nx32{box-shadow:0 0 0 3px #fff4d6}
+.sec32b h5 small{margin-left:6px;color:#55606e;font-weight:400}
+.fa32{padding:6px 2px 2px;font-size:14px}
+/* 申請卡片 5 張＋流程說明＋下一步 */
+.pe30c .cs.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.fl32{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;background:#f4f7fb;border:1px solid #dde3ec;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px;color:#2b3645}
+.fl32>b{background:#0b3a6e;color:#fff;border-radius:6px;padding:2px 8px;margin-right:4px}
+.fl32>span{background:#fff;border:1px solid #c9d3df;border-radius:6px;padding:2px 8px}
+.fl32>span.x{border:1.5px dashed #7f8a98}
+.fl32>i{font-style:normal;color:#7f8a98}
+.fl32 .nb32{flex-basis:100%;font-size:13.5px;color:#3d4a5c;margin-top:4px}
+.td32{margin-top:12px;border-top:1px dashed #c9d3df;padding-top:10px}
+.td32>b{display:block;font-size:15px;color:#14243a;margin-bottom:8px}
+.tl32{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tl32 a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1.5px solid #c98a00;border-radius:10px;background:#fffaf0;cursor:pointer;color:#14243a;text-decoration:none}
+.tl32 a:hover{background:#fff1cc}
+.tl32 a span{display:flex;flex-direction:column;min-width:0}
+.tl32 a span small{font-size:12.5px;color:#55606e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl32 a em{font-style:normal;font-weight:700;color:#6f4700;font-size:14px;white-space:nowrap}
+.more32{display:block;margin-top:6px;color:#55606e}
+.wz12-tiles.t32{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hint32{margin:8px 0;padding:8px 12px;border-radius:8px;background:#eef5ff;border-left:4px solid #1d4f91;font-size:14.5px;color:#1f2d3d}
+.wz12-err .sw32{margin-left:6px}
+/* 正式申請表單 */
+.o32{font-size:15px}
+.o32 .from32{background:#eef5ff;border-left:4px solid #1d4f91;border-radius:8px;padding:9px 12px;line-height:1.6;color:#1f2d3d;margin-bottom:10px}
+.o32 .cnt32{display:inline-block;margin-left:8px;font-size:13px;color:#6f4700;font-weight:700}
+.o32 .vy32{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:8px 12px;border-left:6px solid var(--c);background:#f6f8fb;border-radius:8px;margin-bottom:6px;font-size:14px;color:#3d4a5c}
+.o32 .vy32>b{font-size:17px;color:#14243a}
+.o32 .sec32{font-weight:700;color:#0b3a6e;font-size:15.5px;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid #dde3ec}
+.o32 .g32{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+.o32 .g32.g1{grid-template-columns:1fr;margin-top:8px}
+.o32 .g32 .f.full{grid-column:1/-1}
+.o32 .f label{display:block;font-size:14px;color:#3d4a5c;margin-bottom:3px}
+.o32 .f label small{color:#55606e}
+.o32 .f input,.o32 .f select{width:100%;box-sizing:border-box;font-size:15px;padding:7px 9px}
+.o32 .f .ps26{width:100%}
+.o32 .two32{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.o32 .tw32{overflow-x:auto}
+.o32 table.tb32{border-collapse:collapse;width:100%;min-width:300px}
+.o32 table.tb32 th,.o32 table.tb32 td{border:1px solid #d6dde8;padding:4px 6px;font-size:14px;text-align:center}
+.o32 table.tb32 th{background:#f4f6f9;color:#2b3645;font-weight:600;white-space:nowrap}
+.o32 table.tb32 tr>th:first-child{text-align:left}
+.o32 table.tb32 input{width:100%;min-width:56px;box-sizing:border-box;padding:5px 6px;font-size:15px;text-align:right}
+.o32 input.chg32,.o32 select.chg32{background:#fff4c2;border-color:#a86f00}
+.o32 .f.chg32 label::after{content:'（已改）';color:#6f4700;font-weight:700;margin-left:4px;font-size:13px}
+.o32 .pv32{margin-top:12px;border:1px solid #dde3ec;border-radius:8px;padding:6px 10px;background:#fbfcfe}
+.o32 .pv32>summary{cursor:pointer;font-weight:700;color:#0b3a6e;padding:2px 0}
+.o32 .vs32{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.o32 .vs32>span{font-weight:700;color:#3d4a5c;margin-right:4px}
+.o32 .vs32 button{border:1.5px solid #7f8a98;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:14px;display:flex;flex-direction:column;align-items:flex-start}
+.o32 .vs32 button small{font-size:12px;color:#55606e}
+.o32 .vs32 button.on{border-color:#1d4f91;background:#e8f0fa;font-weight:700}
+.o32 tr.need32 td:first-child b{color:#8f1c1c}
+.o32 .err32{color:#a12f2f;font-size:15px;margin-top:10px;min-height:1em}
+.o32 .err32:not(:empty){background:#fde4e4;border-radius:8px;padding:8px 12px}
+@media (max-width:1100px){.pe30c .cs.c5{grid-template-columns:repeat(3,minmax(0,1fr))}.tl32{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.pe30c .cs.c5{grid-template-columns:1fr 1fr}.o32 .g32{grid-template-columns:1fr 1fr}.o32 .two32{grid-template-columns:1fr}.wz12-tiles.t32{grid-template-columns:1fr 1fr}.tl32{grid-template-columns:1fr}}
+@media (max-width:520px){.pe30c .cs.c5{grid-template-columns:1fr}.o32 .g32{grid-template-columns:1fr}.tr32{flex-direction:column;gap:4px}.wz12-tiles.t32{grid-template-columns:1fr}.s32{font-size:13px}}
+@media (max-width:520px){
+  .rv25 .it15,.rv25 .it15 tbody{display:block;width:100%}
+  .rv25 .it15 tr:first-child{display:none}
+  .rv25 .it15 tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:8px 0;border-bottom:1px solid #dfe3e8}
+  .rv25 .it15 td{display:block;padding:0 4px!important;border:0!important;min-width:0}
+  .rv25 .it15 td:nth-child(3),.rv25 .it15 td:nth-child(4){grid-column:1/-1;font-size:13px;color:#4a5563}
+  .rv25 .it15 td:nth-child(3):empty,.rv25 .it15 td:nth-child(4):empty{display:none}
+  .rv25 .it15 td:nth-child(3):not(:empty)::before{content:'簽證人員　'}
+  .rv25 .it15 td:nth-child(4):not(:empty)::before{content:'簽證日期　'}
+  .rv25 .it15 td:nth-child(5){grid-column:1/-1;text-align:left!important}
+  .rv25 .it15 td:nth-child(5):has(span:empty){display:none}
+}
+.it32 .it15 td:first-child{white-space:nowrap}
+@media (max-width:520px){.it32 .it15 td:nth-child(2){display:none}.it32 .it15 td{padding:6px 4px!important;font-size:13px}}
 </style>
 </body>
 </html>
