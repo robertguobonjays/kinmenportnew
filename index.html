@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V32</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V33</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -9825,9 +9825,10 @@ function notifyRv32(sub, body) { try { S.users.filter(u => u.r2 === '港航承�
 KL15['進港'] = '進港申請'; KL15['出港'] = '出港申請';
 NOSHIP29['進港預報'] = '只有貨船要預報'; NOSHIP29['出港預報'] = '沒有進港已核准的貨船'; NOSHIP29['出港'] = '沒有進港已核准、還沒出港的船';
 Object.assign(NT31, {
-  '進港預報': n => `下面是可以申請<b>進港預報</b>的貨船，共 ${n} 艘。照原本流程，<b>貨船從兩岸（小三通航線）或國際航線來</b>才要先預報；客船、小船、國內線（台金航線）不用預報，直接辦進港申請。`,
-  '出港預報': n => `下面是可以申請<b>出港預報</b>的貨船，共 ${n} 艘。<b>貨船要開往兩岸（小三通航線）或國際航線</b>才要先預報，而且要先有核准的進港申請。`,
-  '出港': n => `下面是可以申請<b>出港</b>的船，共 ${n} 艘。進港申請已核准、還沒出港的船才能申請。`,
+  '進港預報': n => `只列貨船（客船、小船不用預報）`,
+  '出港預報': n => `只列進港已核准的貨船`,
+  '出港': n => `只列進港已核准、還沒出港的船`,
+  '移泊': n => `只列靠在碼頭的船`,
 });
 FLY29.splice(0, FLY29.length,
   ['進港預報計畫', [['進港預報申請', 'ap', '進港預報'], ['進港預報代申請', 'proxy', '進港預報'], ['進港預報申請審核', 'rv', '預報']]],
@@ -9996,11 +9997,11 @@ const _wc32 = wzCheck;
 wzCheck = function () {
   const e = _wc32(); WZ.pre32 = ''; if (e) return e;
   const k = WZ.kind, d = WZ.d, s = ship(WZ.shipId);
-  if (k === '進港預報' && !needPre32(s, d.prevPort)) { WZ.pre32 = 'in'; return `從「${d.prevPort}」來是${rtN32(d.prevPort)}，不用預報。照原本流程，只有貨船從兩岸（小三通航線）或國際航線來才要預報，請改辦進港申請。`; }
+  if (k === '進港預報' && !needPre32(s, d.prevPort)) { WZ.pre32 = 'in'; return `從「${d.prevPort}」來是${rtN32(d.prevPort)}，不用預報，請改辦進港申請。`; }
   if (k === '進港' && needPre32(s, d.prevPort)) {
     const pend = S.voyages.filter(v => v.shipId === s.id && !v.actualOut).map(v => live32(ak32(v.id, '進港預報'))).find(p => p && p.status === '待審');
     WZ.pre32 = pend ? 'wait' : 'pre';
-    return pend ? `${s.name} 的進港預報還在審核中，核准後才能正式申請（預報資料會自動帶入）。` : `${s.name} 從「${d.prevPort}」來（${rtN32(d.prevPort)}），照原本流程要先辦進港預報，預報核准後再正式申請。`;
+    return pend ? `${s.name} 的進港預報還在審核中，核准後才能正式申請。` : `從「${d.prevPort}」來要先辦進港預報。`;
   }
   return '';
 };
@@ -10022,7 +10023,7 @@ function wzDeco32() {
   const s = WZ.shipId ? ship(WZ.shipId) : null;
   if (WZ.step === 2 && s) {
     const act = activeV12(s.id), inP = act.find(v => v.move === '靠泊'), cargo = isCargo32(s), pre = preOk32(s.id);
-    const tile = (kk, t, dd, ok, why) => `<button class="wz12-tile" ${ok ? `onclick="wzKind('${kk}')"` : 'disabled'}><b>${t}</b><span>${ok ? dd : why}</span></button>`;
+    const tile = (kk, t, dd, ok, why) => `<button class="wz12-tile" ${ok ? `onclick="wzKind('${kk}')"` : `disabled title="${esc(why)}"`}><b>${t}</b></button>`;
     const T = [cargo && tile('進港預報', '進港預報申請', '從兩岸／國際航線來，先預報', true),
       tile('進港', '進港申請', pre.length ? '進港預報已核准，資料自動帶入' : cargo ? '國內線直接申請；兩岸／國際要先預報' : '客船、小船直接申請', true),
       tile('移泊', '移泊申請', '在港內換船席', !!inP, '船沒有靠泊中'),
@@ -10031,11 +10032,7 @@ function wzDeco32() {
     const tl = box.querySelector('.wz12-tiles'); if (tl) { tl.innerHTML = T; tl.classList.add('t32'); }
     box.querySelector('.wz12-pre')?.remove();
   }
-  if (WZ.step === 3 && s && WZ.kind && WZ.kind.startsWith('進港') && isCargo32(s) && !box.querySelector('.hint32')) {
-    const row = [...box.querySelectorAll('.wz12-row')].find(x => x.querySelector('input[list="ports12"], .ps26, .pi26'));
-    const h = WZ.kind === '進港預報' ? '進港預報：前一港要是<b>兩岸（小三通航線）或國際航線</b>的港口；國內線（台金航線）不用預報。' : '貨船從<b>兩岸（小三通航線）或國際航線</b>來，要先辦進港預報；從<b>國內線（台金航線）</b>來，直接申請。';
-    if (row) row.insertAdjacentHTML('afterend', `<div class="hint32">${h}</div>`);
-  }
+
   const er = box.querySelector('.wz12-err');
   if (er && WZ.err && (WZ.pre32 === 'pre' || WZ.pre32 === 'in') && !er.querySelector('.sw32')) er.insertAdjacentHTML('beforeend', ` <button class="btn s sw32" onclick="wzSw32('${WZ.pre32 === 'pre' ? '進港預報' : '進港'}')">改辦${WZ.pre32 === 'pre' ? '進港預報' : '進港申請'}</button>`);
 }
@@ -10043,23 +10040,14 @@ function wzDeco32() {
 // ---------- 5. 申請卡片（5 張，依舊系統計畫名稱）＋原本流程說明＋下一步要辦 ----------
 pe30Cards = function () {
   const staff = stf30(), ships = visibleShips(), act = x => activeV12(x.id).length > 0;
-  const C = [['進港預報計畫', '進港預報', '進港預報申請', '貨船從兩岸／國際航線來，先預報', ships.filter(isCargo32).length, '沒有貨船（客船、小船不用預報）'],
-    ['進港航行計畫', '進港', '進港申請', '預報核准後正式申請；客船、國內線直接申請', ships.length, '沒有可申請的船'],
-    ['移泊航行計畫', '移泊', '移泊申請', '靠泊中的船換船席', ships.filter(x => okShip29('移泊', x.id)).length, NOSHIP29['移泊']],
-    ['出港預報計畫', '出港預報', '出港預報申請', '貨船要開往兩岸／國際航線，先預報', ships.filter(x => isCargo32(x) && act(x)).length, '沒有進港已核准的貨船'],
-    ['出港航行計畫', '出港', '出港申請', '預報核准後正式申請；客船、國內線直接申請', ships.filter(act).length, '沒有進港已核准的船']];
-  const flow = `<div class="fl32"><b>原本流程</b><span>預報申請</span><i>›</i><span>港務處審核，產出<u>預報單</u></span><i>›</i><span class="x">向海關、移民署、疾管署報關檢疫</span><i>›</i><span>正式申請（預報資料自動帶入）</span><i>›</i><span>港務處審核，產出<u>報告單</u></span><i>›</i><span class="x">持報告單向岸巡申請檢查</span>
-    <div class="nb32">要預報：<b>貨船</b>走兩岸（小三通航線）或國際航線　｜　不用預報：客船、小船、國內線（台金航線），直接正式申請　｜　進港、出港分開申請</div></div>`;
-  return `<div class="pe30c c32"><div class="hd">${staff ? '代申請：點一下直接開始（幫業者填單，送出就核准）' : '要申請什麼？點一下直接開始'}</div>${flow}
-    <div class="cs c5">${C.map(([g, k, t, sub, n, no]) => `<a class="cd ${n ? '' : 'off'}" ${n ? `onclick="pe30Ap('${k}')"` : ''}><small>${g}</small><b>${staff ? t.replace('申請', '代申請') : t}</b><span>${n ? sub : no}</span></a>`).join('')}</div>${todo32()}</div>`;
+  const C = [['進港預報計畫', '進港預報', '進港預報申請', ships.filter(isCargo32).length, '沒有貨船（客船、小船不用預報）'],
+    ['進港航行計畫', '進港', '進港申請', ships.length, '沒有可申請的船'],
+    ['移泊航行計畫', '移泊', '移泊申請', ships.filter(x => okShip29('移泊', x.id)).length, NOSHIP29['移泊']],
+    ['出港預報計畫', '出港預報', '出港預報申請', ships.filter(x => isCargo32(x) && act(x)).length, '沒有進港已核准的貨船'],
+    ['出港航行計畫', '出港', '出港申請', ships.filter(act).length, '沒有進港已核准的船']];
+  return `<div class="pe30c c32"><div class="hd">${staff ? '代業者申請（送出即核准）' : '我要申請'}</div>
+    <div class="cs c5">${C.map(([g, k, t, n, no]) => `<a class="cd ${n ? '' : 'off'}" ${n ? `onclick="pe30Ap('${k}')"` : `title="${esc(no)}"`}><small>${g}</small><b>${staff ? t.replace('申請', '代申請') : t}</b></a>`).join('')}</div></div>`;
 };
-function todo32() {
-  if (stf30() || ro30()) return '';
-  const ids = new Set(visibleShips().map(s => s.id));
-  const L = S.voyages.filter(v => ids.has(v.shipId)).map(v => [v, next32(v)]).filter(([, x]) => x).sort((a, b) => dT15(a[0]) - dT15(b[0]));
-  if (!L.length) return '';
-  return `<div class="td32"><b>下一步要辦（${L.length}）</b><div class="tl32">${L.slice(0, 6).map(([v, x]) => `<a onclick="go32('${v.id}','${x[0]}')"><span><b>${esc(ship(v.shipId).name)}</b><small>${esc(v.code)}｜${['in', 'preIn', 'inEdit'].includes(x[0]) ? fmtS(v.inTime) + ' 進港' : fmtS(v.outTime) + ' 出港'}</small></span><em>${esc(x[1])} ›</em></a>`).join('')}</div>${L.length > 6 ? `<small class="more32">還有 ${L.length - 6} 筆，可在下方「我的申請單」點開辦理</small>` : ''}</div>`;
-}
 function go32(vid, k) {
   const v = voy(vid); if (!v) return; AC15 = null; const F = fl32(v); closeModal();
   if (k === 'in') return in32(vid);
@@ -10092,7 +10080,7 @@ function wire32() {
   const same = (a, b) => ((a === '' || a == null) && (b === '' || b == null)) || String(a) === String(b);
   const upd = () => { const o = rd32(root); root.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k; if (k in base) el.classList.toggle('chg32', !same(o[k], base[k])); });
     root.querySelectorAll('.f').forEach(w => w.classList.toggle('chg32', !!w.querySelector('[data-k].chg32')));
-    const n = root.querySelectorAll('[data-k].chg32').length, c = $('#modal .cnt32'); if (c) c.textContent = n ? `已修改 ${n} 個欄位` : '沒有修改'; };
+    const n = root.querySelectorAll('[data-k].chg32').length, c = $('#modal .cnt32'); if (c) c.textContent = n ? `已修改 ${n} 個欄位` : ''; };
   root.addEventListener('input', upd); root.addEventListener('change', upd); upd();
 }
 function attTbl32() {
@@ -10119,7 +10107,7 @@ function in32(vid) {
   F32 = { mode: 'in', vid, base: { ...D }, att: [], kinds: ['前一港出港名單', ...attKinds17(s)], req: ['前一港出港名單'] };
   const g = (k, l, t, o) => fld32(D, k, l, t, o);
   modal(`正式進港申請${staff ? '（港務處代申請）' : ''}　${esc(s.name)}`, `<div class="o32">
-    <div class="from32">依 <b>進港預報 #${p.no}</b> 自動帶入（${esc(rvN25(p))} ${rocD25(rvT25(p))} 核准）。照原本流程，預報核准、向海關／移民署／疾管署報關檢疫後，確定航次要跑再正式申請。<br><b>只要補「前一港出港名單」</b>；時間、人數有變再改，改過的欄位會標黃色。<span class="cnt32"></span></div>
+    <div class="from32">已帶入進港預報 #${p.no} 的資料，<b>只要補「前一港出港名單」</b>；改過的欄位會標黃色。<span class="cnt32"></span></div>
     ${vyBar32(v, s)}
     <div class="sec32">進港資訊</div><div class="g32">${g('inTime', '預定進港時間', 'dt', { req: 1 })}${g('outTime', '預定離港時間', 'dt', { req: 1 })}${g('prevPort', '前一港', 'port', { req: 1 })}${g('nextPort', '次一港', 'port', { req: 1 })}${g('customsNo', '海關船隻掛號', 'text', { ph: '尚未取得可先空白' })}${g('rope', '是否需要使用拖船纜繩', 'sel', { opts: ['不需要', '需要'] })}</div>
     <div class="sec32">人數</div><div class="g32">${g('crewTW', '船員人數（中華民國）', 'num', { req: 1 })}${g('crewFR', '船員人數（外國）', 'num', { req: 1 })}${g('follow', '隨船人員數', 'num')}${g('paxTW', '旅客人數（中）', 'num')}${g('paxFR', '旅客人數（外）', 'num')}</div>
@@ -10185,17 +10173,15 @@ function out32(vid, kind, ov) {
   F32 = { mode: 'out', vid, kind, base: fromPre ? { ...outDef32(v, s, mf), ...pick32(F.po.f) } : null, att: (ex ? filesOf17(ex) : fromPre ? filesOf17(F.po) : []).map(x => ({ ...x })), kinds: OATT32[md] || OATT32.full, req: [] };
   const g = (k, l, t, o) => fld32(D, k, l, t, o), arrived = !!v.actualIn || v.move === '靠泊', L = activeV12(s.id);
   const kn = kind === '出港預報' ? '出港預報申請' : fromPre ? '正式出港申請' : '出港申請', light = md !== 'full';
-  const note = kind === '出港預報' ? `照原本流程：出港預報核准後產出<b>出港預報單</b> → 向海關、移民署、疾管署報關檢疫 → 確定要開航再辦<b>正式出港申請</b>（預報資料自動帶入）。只有貨船要開往兩岸（小三通航線）或國際航線才要預報。`
-    : fromPre ? `依 <b>出港預報 #${F.po.no}</b> 自動帶入（${esc(rvN25(F.po))} ${rocD25(rvT25(F.po))} 核准）。<b>只要改有變動的資料</b>，改過的欄位會標黃色。<span class="cnt32"></span>`
-    : isCargo32(s) ? '貨船開往<b>兩岸（小三通航線）或國際航線</b>要先辦出港預報；開往<b>國內線（台金航線）</b>直接申請。核准後產出<b>出港報告單</b>。' : `${esc(s.type)}不用預報，直接申請出港。核准後產出<b>出港報告單</b>。`;
+  const note = fromPre && kind === '出港' ? `已帶入出港預報 #${F.po.no} 的資料，改過的欄位會標黃色。<span class="cnt32"></span>` : '';
   const vsel = L.length > 1 ? `<div class="vs32"><span>選航次</span>${L.map(x => `<button class="${x.id === vid ? 'on' : ''}" onclick="out32('${x.id}','${kind}')">${esc(x.code)}<small>${fmtS(dT15(x))} 進港${x.move === '靠泊' ? '・靠泊中' : ''}</small></button>`).join('')}</div>` : '';
   const goods = `<div class="sec32">郵件數</div>${tb32(D, ['原有件數', '卸下數', '裝船數'], [['郵件（件）', ['mailO', 'mailD', 'mailL']]])}
     <div class="sec32">貨物（公噸）</div>${tb32(D, ['原載貨', '卸貨', '裝貨'], [['乾貨', ['dryO', 'dryD', 'dryL']], ['液體', ['liqO', 'liqD', 'liqL']], ['散裝', ['bulkO', 'bulkD', 'bulkL']]])}
     <div class="sec32">貨櫃</div>${tb32(D, ['原載', '卸', '裝'], [['載貨（個）', ['cLOn', 'cLDn', 'cLLn']], ['載貨（噸）', ['cLOt', 'cLDt', 'cLLt']], ['空櫃（個）', ['cEOn', 'cEDn', 'cELn']], ['空櫃（噸）', ['cEOt', 'cEDt', 'cELt']]])}
     <div class="g32">${g('dangerQty', '危險品數量', 'num')}${g('dangerKind', '危險品種類', 'text')}</div>`;
   modal(`${kn}${staff ? '（港務處代申請）' : ''}　${esc(s.name)}`, `<div class="o32">
-    <div class="from32">${note}</div>${vsel}${vyBar32(v, s)}
-    ${kind === '出港' && !arrived ? '<div class="hint32">船還沒進港：可以先送出，港務處會在船靠泊後審核出港。</div>' : ''}
+    ${note ? `<div class="from32">${note}</div>` : ''}${vsel}${vyBar32(v, s)}
+    ${kind === '出港' && !arrived ? '<div class="hint32">船還沒進港，港務處會在靠泊後審核。</div>' : ''}
     <div class="sec32">出港資訊</div><div class="g32">${g('outTime', '預定出港時間', 'dt', { req: 1 })}${g('nextPort', '次一港', 'port', { req: 1 })}${g('dest', '目的港', 'port')}${g('customsNo', '海關船隻掛號', 'text', { ph: '尚未取得可先空白' })}${g('manager', '承租人或經理人姓名地址', 'text', { full: 1 })}</div>
     <div class="two32"><div><div class="sec32">船員數<span class="req">*</span></div>${tb32(D, ['中華民國', '外國'], [['甲級船員', ['crewATW', 'crewAFR']], ['乙級船員', ['crewBTW', 'crewBFR']]])}<div class="g32 g1">${g('follow', '隨船人員數', 'num')}</div></div>
       <div><div class="sec32">旅客人數</div>${tb32(D, ['中', '外'], [['原有旅客', ['paxOrigTW', 'paxOrigFR']], ['下船旅客', ['paxOffTW', 'paxOffFR']], ['上船旅客', ['paxOnTW', 'paxOnFR']]])}</div></div>
@@ -10260,7 +10246,7 @@ function track32(v, F) {
     { t: '持報告單向岸巡申請檢查', ext: 1, done: !!v.actualOut, sub: '系統外' },
     { t: '出港', done: !!v.actualOut, sub: v.actualOut ? fmtS(v.actualOut) : oS === 2 ? (F.o.checked ? '移民署已檢查，可放行' : '待移民署檢查') : '港務處回報' });
   const live = v.status !== '停航取消';
-  return `<div class="f32t">${row('進港', IN, live)}${row('出港', OUT, live && mS === 2)}<div class="lg32"><i></i>虛線框：系統外，業者持單據向其他機關辦理</div></div>`;
+  return `<div class="f32t">${row('進港', IN, live)}${row('出港', OUT, live && mS === 2)}</div>`;
 }
 rvBox25 = function (vid) {
   const v = voy(vid); if (!v) return ''; AC15 = null; const F = fl32(v);
@@ -10277,7 +10263,7 @@ rvBox25 = function (vid) {
   R.push(row('正式進港申請', m, '進港報告單', 'rptIn25'));
   if (F.nOut || po) R.push(row('出港預報', po, '出港預報單', 'rptPreOut32'));
   R.push(row('正式出港申請', o, '出港報告單', 'rptOut25', !!o && o.status === '待審' && outWait25(o)));
-  return `<div class="d15-sec rv25"><h5>審核紀錄與單據（照原本流程：預報 → 正式申請；進港、出港分開申請、分開審核）</h5><table class="it15"><tr><th>項目</th><th>狀態</th><th>簽證人員</th><th>簽證日期</th><th>單據</th></tr>${R.join('')}</table></div>`;
+  return `<div class="d15-sec rv25"><h5>審核紀錄與單據</h5><table class="it15"><tr><th>項目</th><th>狀態</th><th>簽證人員</th><th>簽證日期</th><th>單據</th></tr>${R.join('')}</table></div>`;
 };
 function outSec32(a, title) {
   const f = a.f || {}, n = x => (x === '' || x == null) ? '—' : esc(x), pr = (x, y) => `中 ${n(x)}｜外 ${n(y)}`, tr = (x, y, z) => `${n(x)}／${n(y)}／${n(z)}`;
@@ -10407,6 +10393,60 @@ rptOut25 = function (vid) { AC15 = null; const v = voy(vid), o = v && live32(ak3
 
 const _ab32 = showAbout;
 showAbout = function () { _ab32(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V32</b>：進出港申請照原本流程圖調整：貨船走兩岸（小三通航線）或國際航線要先「預報申請 → 港務處審核（產出預報單）」，再「正式申請（預報資料自動帶入）→ 港務處審核（產出報告單）」；客船、小船、國內線（台金航線）不用預報，直接正式申請。進港、出港分開申請、分開審核，可列印船舶進港預報單、進港報告單、出港預報單、出港報告單；單據裡顯示原本流程的進度與下一步。</div>`); };
+
+/* ===================== V33：115/12/24 畫面精簡（拿掉流程說明、卡片說明字、下一步要辦等雜項）；AIS 船位畫在本系統地圖、每 60 秒更新（示意） ===================== */
+// AIS 船位：畫在本系統自己的地圖上，跟航港局官方網頁一樣每 60 秒更新。
+// 航港局公開網頁的資料只給它自己的網頁用、沒開放其他系統抓，所以 DEMO 以 115/12/16 航港局金門周邊 425 艘船位為起點，
+// 依各船航速、航向推算位置（示意）；正式上線改接港務處向航港局申請的介接資料，畫法不變。
+const AISPAGE33 = 'https://mpbais.motcmpb.gov.tw/aismpb/';
+const AISSEC33 = 60;
+const aisTs33 = t => { const d = new Date(t); return `${d.getFullYear() - 1911}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+function aisStep33(sec) {
+  const B = AISBOX25, now = Date.now();
+  AIS25.data.forEach(p => {
+    const v = +p[7] || 0;
+    if (v >= 0.5) {
+      const nm = v * sec / 3600, r = (+p[8] || 0) * Math.PI / 180;
+      let la = p[6] + nm / 60 * Math.cos(r), lo = p[5] + nm / 60 * Math.sin(r) / Math.cos(p[6] * Math.PI / 180);
+      if (lo < B[0] || lo > B[2] || la < B[1] || la > B[3]) { p[8] = ((+p[8] || 0) + 180) % 360; la = p[6]; lo = p[5]; }   // 到邊界就掉頭
+      p[6] = +la.toFixed(5); p[5] = +lo.toFixed(5);
+    }
+    p[9] = aisTs33(now);
+  });
+  AIS25.at = now;
+}
+aisLoad25 = function () {   // 不連航港局：第一次用 12/16 船位當起點，之後由 60 秒計時器推算
+  if (!AIS25.data || AIS25.src !== 'sim') { AIS25.data = AISSNAP25.map(p => p.slice()); AIS25.src = 'sim'; AIS25.err = ''; aisStep33(0); }
+  return Promise.resolve(AIS25.data);
+};
+const _ad33 = aisDraw25;
+aisDraw25 = function () {   // 更新時保留已打開的船舶資訊框
+  let k = -1, i = 0;
+  if (AIS25.layer) AIS25.layer.eachLayer(l => { if (l.isPopupOpen && l.isPopupOpen()) k = i; i++; });
+  _ad33();
+  if (k >= 0 && AIS25.layer) { i = 0; AIS25.layer.eachLayer(l => { if (i++ === k) l.openPopup(); }); }
+};
+aisBar25 = function () {
+  const el = document.getElementById('ais25bar'); if (!el) return;
+  if (!AIS25.on) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  const d = AIS25.data || [], me = d.filter(aisMine25).length, mv = d.filter(p => (+p[7] || 0) >= 0.5).length;
+  el.style.display = '';
+  el.innerHTML = `<b>AIS 船位</b>　金門周邊 ${d.length} 艘（航行中 ${mv} 艘${me ? `，本系統船舶 ${me} 艘` : ''}）｜更新 ${aisTs33(AIS25.at).slice(-8)}，每 ${AISSEC33} 秒更新｜<span class="sim33" title="航港局尚未開放其他系統介接，目前以 115/12/16 航港局船位依航速、航向推算；正式資料需由港務處向航港局申請介接">示意資料</span>
+    <span class="lg25">${[['客輪', '#1d4ed8'], ['貨輪', '#15803d'], ['油輪', '#b91c1c'], ['漁船', '#c2410c'], ['其他', '#475569']].map(([t, c]) => `<i style="--c:${c}"></i>${t}`).join('')}</span>
+    <a class="ais33o" href="${AISPAGE33}" target="_blank" rel="noopener">航港局官方網頁</a>`;
+};
+aisToggle25 = function () {
+  AIS25.on = !AIS25.on; clearInterval(AIS25.timer);
+  if (AIS25.on) {
+    AIS25.timer = setInterval(() => { if (!AIS25.on || !AIS25.data) return; aisStep33(AISSEC33); if (VIEW === 'map') aisDraw25(); }, AISSEC33 * 1e3);
+    aisLoad25().then(() => { const m = typeof LMAP !== 'undefined' ? LMAP : null; if (m && m.fitBounds) try { m.fitBounds([[24.36, 118.20], [24.50, 118.48]]); } catch (e) {} aisDraw25(); });
+  } else aisDraw25();
+  const b = document.getElementById('ais25btn'); if (b) b.classList.toggle('on', AIS25.on);
+};
+const _ab33 = showAbout;
+showAbout = function () { _ab33(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V33</b>：畫面精簡——申請卡片只留名稱（不能申請的滑過顯示原因）、拿掉流程說明列與「下一步要辦」、申請精靈與表單說明縮成一句；「AIS 船位」直接畫在本系統港區地圖上，跟航港局官方一樣每 60 秒更新；目前為示意資料（以 12/16 航港局船位依航速航向推算），正式資料需由港務處向航港局申請介接。</div>`); };
+const _vmap33 = VIEWS.map;
+VIEWS.map = function () { return _vmap33.apply(this, arguments).replace('顯示金門周邊 AIS 即時船位（航港局公開資料）', '顯示金門周邊 AIS 船位（每 60 秒更新）'); };
 
 // ---------- 啟動（移到所有版本程式載入之後） ----------
 try { startApp(); } catch (e) { console.error(e); }
@@ -10744,6 +10784,13 @@ tr.off30 td{color:#5f6b7a}
 }
 .it32 .it15 td:first-child{white-space:nowrap}
 @media (max-width:520px){.it32 .it15 td:nth-child(2){display:none}.it32 .it15 td{padding:6px 4px!important;font-size:13px}}
+.pe30c.c32 .cs.c5 .cd{min-height:0;padding:14px 16px}
+.pe30c.c32 .cs.c5 .cd b{font-size:19px}
+.pe30c.c32 .cs.c5 .cd.off{cursor:not-allowed}
+.wz12-tiles.t32 .wz12-tile{min-height:72px;justify-content:center}
+
+.ais25bar .sim33{color:#b42318;font-weight:700;cursor:help;border-bottom:1px dotted #b42318}
+.ais25bar .ais33o{margin-left:10px;white-space:nowrap}
 </style>
 </body>
 </html>
