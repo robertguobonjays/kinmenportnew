@@ -148,7 +148,7 @@ td.num,th.num{text-align:right}
 <header>
   <button class="hbtn" id="menuBtn" onclick="toggleNav()">☰</button>
   <div class="logo">⚓</div>
-  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V33</span>
+  <h1>金門港 新港埠資訊系統</h1><span class="demo">DEMO V34</span>
   <div class="sp"></div>
   <span id="cloudLbl" class="small" title="資料儲存位置"></span><span id="dateLbl" class="small"></span>
   <select id="userSel" title="切換登入身分（展示權限控管）"></select>
@@ -10448,6 +10448,180 @@ showAbout = function () { _ab33(); $('#modal .mbody')?.insertAdjacentHTML('after
 const _vmap33 = VIEWS.map;
 VIEWS.map = function () { return _vmap33.apply(this, arguments).replace('顯示金門周邊 AIS 即時船位（航港局公開資料）', '顯示金門周邊 AIS 船位（每 60 秒更新）'); };
 
+/* ===================== V34：115/12/24 AIS 船位：近 180 分鐘軌跡（每 10 分鐘存一筆）、時間線可拖拉／播放、船種與狀態篩選、港區動態圖也能開 ===================== */
+// 資料來源仍為示意（航港局公開網頁有擋其他系統與自動程式，不抓取）；正式接上航港局介接後只要換 aisLoad25，軌跡、時間線、篩選都不用改。
+const LAND34 = (() => { const [nx, ny, d, b] = '137,75,0.004,7//AAD////////gAAAAAD//9f+AAH////////AAAAAAH//s/4AAP///////+AAAAAAD//5/gAAP///7///mAAAAAAB//5+AAAf///z3/8MAAAAAAB/934AAA////gEAAAAAAAAAB/9vwAAB////HwAAAAAAAAAD//fAAAH///8/4AAAAAAAAAH/w8AAAH///7//5wAAAAAAAH/AQAAAP//3n///wAAAAAAAP+AQHgAH//+H///gAAAAAAAfoA//gAP//gH//+AAAAAAAAfAB//kAO/+AD//8AAAAAAAB+AF//8AI/4AD//4AAAAAAAH8Af///AA/AAD//wAAAAAAAH4Af//zABsAAB//AAAAAAAAPwD///ngDAAAB/4AAAAAAAA/gH///nwAAAAA/gAAAAAAAD/wf////AAAAAA8AA8AAAAADhwf////AAAAAAgAB4AAAAAADB////+AAAAAAAAD4AAAAAAHn////4AAAAAAAAPwAAAAAAPv////wAAAYAAAD/wAAAAAAff////gAAAwAAAH/+AAAAAA9///7/AAAAAAAAL/8AAAAAB7///n/AAAAAAAAf/4AAAAADX////+AAAAAAAA//4AAAAAAf////8AAAAIAAD//wAAAAAA/////4AAAB8AAH//gAAAAAB/P///gAAAH8AA///gAAAAAD+////AAAA/8AB///gAAAAAGf///+AAAB/8AH///AAAAAAP////wAAADH+AP//+AAAAAAf////AAAACP/A///8AAAAAB////8AAAAD//////4AAAAAH////wAAAAH//////wAAAAAJ////AAAAAP//////wAAAAA7///+AABwAP//////4AAAAB////4AAf4AP//////wAAAABz//+cAA/4Af//////gAAAAAD//w4AB/wA//////4AAAAAAD//hwAH/gD///B//gAAAAAAAP8DgAP/AP//wA//gAAAAAAABwHAB/+Af/+AAP/AAAAAAAAAAEAD/AA//+AAH4AAAAAAAAAAAAH8AH//IAAHwAABAAAAAAAAAPAA//8AAAOAAAGAAcAAAAAAcAB//wAAAAAAAAAA8AAAAAAQAB//AAAAAAAAAAB8AAAAAAAAB/+AAAAAAAAAAD4AAAAAAAAB/8AAAAAAAAAAHgAAAAAAAAAfwAAAAAAAAAAPAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADfAAAAAAAAAAAAAAAAAAAAB//AAAAAAAAAAAAAAAAAAAAD//AAAAAAAAAAAAAAAAAAAAH/+AAAAAAAAAAAAAAAAAAAAP/+AAAAAAAAAAAAAAAAAAAAf/+AAAAAAAAAAAAAAAAAAAA//+AAAAAAAAAAAAOAAAAAAB//8AAAAAAAAAAAAEAAAAAAD//wAAAAAAAAAAAAAAAAAAAH//gAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAf//wAAAAAAAAAAAAAAAAAAA///wAAAAAYAAAAAAAAAAAAB///wAAAAAwAAAAAAAAAAAAD///AAAAAAAAAAAAAAAAAAAAA=='.split(','); return { nx: +nx, ny: +ny, d: +d, raw: atob(b) }; })();   // 金門周邊陸地格網（約 400 公尺一格），模擬時船不開上岸
+function land34(lon, lat) { const B = AISBOX25, G = LAND34, c = Math.floor((lon - B[0]) / G.d), r = Math.floor((B[3] - lat) / G.d); if (c < 0 || r < 0 || c >= G.nx || r >= G.ny) return 0; const i = r * G.nx + c; return (G.raw.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; }
+const AIS34 = { hist: [], vt: 0, play: null, f: { off: [], mine: false, mv: false, q: '' }, trail: true, fo: false, map: null, g: null, tg: null, ctl: null, mk: new Map(), tr: new Map(), raf: 0 };
+const AIST34 = 600e3, AISWIN34 = 180;
+aisStep33 = function (sec, at) {
+  const B = AISBOX25, t = at || Date.now(), out = (lo, la) => lo < B[0] || lo > B[2] || la < B[1] || la > B[3];
+  AIS25.data.forEach(p => {
+    const v = +p[7] || 0;
+    if (v >= 0.5 && sec > 0) {
+      const nm = v * sec / 3600, onLand = land34(p[5], p[6]), c0 = +p[8] || 0;
+      const mv = c => { const r = c * Math.PI / 180; return [p[5] + nm / 60 * Math.sin(r) / Math.cos(p[6] * Math.PI / 180), p[6] + nm / 60 * Math.cos(r)]; };
+      for (const dd of [0, 15, -15, 30, -30, 45, -45, 60, -60, 90, -90, 120, -120, 150, -150, 180]) {   // 前面是岸或範圍邊界就轉向
+        const c = (c0 + dd + 360) % 360, q = mv(c);
+        if (!out(q[0], q[1]) && (onLand || !land34(q[0], q[1]))) { p[8] = +c.toFixed(1); p[5] = +q[0].toFixed(5); p[6] = +q[1].toFixed(5); break; }
+      }
+    }
+    p[9] = aisTs33(t);
+  });
+  AIS25.at = t;
+};
+function snap34(t) {
+  const P = {}; AIS25.data.forEach(p => { P[p[1]] = [p[5], p[6], +p[8] || 0, +p[7] || 0]; });
+  AIS34.hist = AIS34.hist.filter(h => h.t < t && h.t >= t - AISWIN34 * 60e3); AIS34.hist.push({ t, P });
+}
+aisLoad25 = function () {
+  if (!AIS25.data || AIS25.src !== 'sim') {   // 示意：以 12/16 船位為 180 分鐘前的起點，每分鐘推算一次，每 10 分鐘存一筆軌跡
+    const now = Date.now(), t0 = Math.floor(now / AIST34) * AIST34 - AISWIN34 * 60e3;
+    AIS25.data = AISSNAP25.map(p => p.slice()); AIS25.src = 'sim'; AIS25.err = ''; AIS34.hist = []; AIS34.vt = 0;
+    let t = t0; aisStep33(0, t); snap34(t);
+    while (t + 60e3 <= now) { t += 60e3; aisStep33(60, t); if (t % AIST34 === 0) snap34(t); }
+    aisStep33((now - t) / 1e3, now);
+  }
+  return Promise.resolve(AIS25.data);
+};
+function tick34() {
+  if (!AIS25.on || !AIS25.data) return;
+  const prev = AIS25.at, now = Date.now(), b = Math.floor(now / AIST34) * AIST34;
+  if (b > prev) { aisStep33((b - prev) / 1e3, b); snap34(b); aisStep33((now - b) / 1e3, now); } else aisStep33((now - prev) / 1e3, now);
+  if (VIEW === 'map' || VIEW === 'pmap19') aisDraw25();
+}
+const live34 = () => { const P = {}; AIS25.data.forEach(p => { P[p[1]] = [p[5], p[6], +p[8] || 0, +p[7] || 0]; }); return { t: AIS25.at, P }; };
+function at34(t) {   // 指定時間各船位置（兩筆紀錄之間平均推算）
+  const L0 = AIS34.hist.filter(h => h.t < AIS25.at).concat([live34()]);
+  if (!t || t >= AIS25.at) return L0[L0.length - 1].P;
+  let i = 0; while (i < L0.length - 1 && L0[i + 1].t <= t) i++;
+  const a = L0[i], b = L0[Math.min(i + 1, L0.length - 1)];
+  if (t <= a.t || a === b) return a.P;
+  const k = (t - a.t) / (b.t - a.t), P = {};
+  Object.keys(b.P).forEach(id => { const x = a.P[id], y = b.P[id]; if (!x) return; P[id] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, y[2], y[3]]; });
+  return P;
+}
+const min34 = () => { const h = AIS34.hist[0]; return h ? Math.max(-AISWIN34, -Math.floor((AIS25.at - h.t) / 60e3)) : 0; };
+const tLbl34 = () => { const t = AIS34.vt || AIS25.at; return AIS34.vt ? `${fmtT(t)}<small>（${Math.round((AIS25.at - t) / 60e3)} 分鐘前）</small>` : `即時 ${fmtT(t)}`; };
+function vis34(p) {
+  const f = AIS34.f, [cat] = aisCat25(p[4]);
+  if (f.off.includes(cat)) return false; if (f.mine && !aisMine25(p)) return false; if (f.mv && (+p[7] || 0) < 0.5) return false;
+  if (f.q) { const q = f.q.trim().toUpperCase(); if (q && !String(p[0]).toUpperCase().includes(q) && !String(p[1]).includes(q) && !(aisMine25(p)?.name || '').includes(f.q.trim())) return false; }
+  return true;
+}
+function pop34(id) {
+  const p = AIS25.data.find(x => x[1] === id); if (!p) return '';
+  const P = at34(AIS34.vt)[id] || [p[5], p[6], p[8], p[7]], [cat] = aisCat25(p[4]), mine = aisMine25(p), tt = AIS34.vt || AIS25.at;
+  return `<div class="aisp25"><b>${esc(p[0] || '（未提供船名）')}</b>${mine ? `<div class="me">本系統船舶：${esc(mine.name)}（${esc(mine.type)}）</div>` : ''}
+    <table><tr><td>MMSI</td><td>${esc(p[1])}</td></tr>${p[2] ? `<tr><td>IMO</td><td>${esc(p[2])}</td></tr>` : ''}${p[3] ? `<tr><td>呼號</td><td>${esc(p[3])}</td></tr>` : ''}<tr><td>船種</td><td>${cat}（${p[4]}）</td></tr>
+    <tr><td>航速</td><td>${(+P[3] || 0).toFixed(1)} 節</td></tr><tr><td>航向</td><td>${(+P[2] || 0).toFixed(0)}°</td></tr><tr><td>位置</td><td>${(+P[1]).toFixed(4)}, ${(+P[0]).toFixed(4)}</td></tr><tr><td>時間</td><td>${aisTs33(tt)}</td></tr></table></div>`;
+}
+function clear34() {
+  ['g', 'tg'].forEach(k => { if (AIS34[k]) try { AIS34[k].remove(); } catch (e) {} AIS34[k] = null; });
+  if (AIS34.ctl) try { AIS34.ctl.remove(); } catch (e) {}
+  AIS34.ctl = null; AIS34.map = null; AIS34.mk.clear(); AIS34.tr.clear();
+}
+aisDraw25 = function () {
+  const m = typeof LMAP !== 'undefined' ? LMAP : null;
+  if (!AIS25.on || !m || !window.L || !AIS25.data) { clear34(); return aisBar25(); }
+  if (AIS34.map !== m || !AIS34.g) { clear34(); AIS34.map = m; AIS34.tg = L.layerGroup().addTo(m); AIS34.g = L.layerGroup().addTo(m); ctl34(m); }
+  const P = at34(AIS34.vt), tv = AIS34.vt || AIS25.at, H = AIS34.hist.filter(h => h.t < tv);
+  let n = 0;
+  AIS25.data.forEach(p => {
+    const id = p[1], q = P[id], show = q && vis34(p);
+    let mk = AIS34.mk.get(id), tr = AIS34.tr.get(id);
+    if (!show) { if (mk) AIS34.g.removeLayer(mk); if (tr) AIS34.tg.removeLayer(tr); return; }
+    n++;
+    const [, col] = aisCat25(p[4]), mine = aisMine25(p), mv = (+q[3] || 0) >= 0.5;
+    if (!mk) {
+      mk = L.marker([q[1], q[0]], { icon: L.divIcon({ className: 'ais25', html: `<i class="${mv ? 'mv' : 'st'}${mine ? ' me' : ''}" style="--c:${col}"></i>${mine ? `<b>${esc(mine.name)}</b>` : ''}`, iconSize: [16, 16], iconAnchor: [8, 8] }), zIndexOffset: mine ? 800 : 0 }).bindPopup(() => pop34(id));
+      AIS34.mk.set(id, mk);
+    } else mk.setLatLng([q[1], q[0]]);
+    if (!AIS34.g.hasLayer(mk)) mk.addTo(AIS34.g);
+    const el = mk.getElement && mk.getElement(); const ic = el && el.querySelector('i'); if (ic) ic.style.transform = `rotate(${mv ? q[2] : 0}deg)`;
+    if (mk.isPopupOpen && mk.isPopupOpen()) mk.getPopup().update();
+    const pts = AIS34.trail && mv ? H.map(h => h.P[id]).filter(Boolean).map(x => [x[1], x[0]]).concat([[q[1], q[0]]]) : [];
+    if (pts.length > 1) { if (!tr) { tr = L.polyline(pts, { color: col, weight: 2, opacity: .55, dashArray: '4 4', interactive: false }); AIS34.tr.set(id, tr); } else tr.setLatLngs(pts); if (!AIS34.tg.hasLayer(tr)) tr.addTo(AIS34.tg); }
+    else if (tr) AIS34.tg.removeLayer(tr);
+  });
+  AIS34.n = n; ui34();
+};
+aisBar25 = function () { const el = document.getElementById('ais25bar'); if (el) { el.innerHTML = ''; el.style.display = 'none'; } };
+const CATS34 = ['客輪', '貨輪', '油輪', '漁船', '高速船', '引水／拖船／公務船', '帆船／遊艇', '其他'];
+function ctl34(m) {
+  const C = L.Control.extend({ onAdd() { const d = L.DomUtil.create('div', 'ais34'); d.id = 'ais34'; L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; } });
+  AIS34.ctl = new C({ position: 'bottomleft' }).addTo(m);
+  const d = document.getElementById('ais34'); if (!d) return;
+  d.innerHTML = `<div class="a34f" id="a34f"></div>
+    <div class="a34r"><button class="a34b" id="a34p" onclick="play34()" title="播放近 180 分鐘"></button>
+      <input type="range" id="a34s" step="1" oninput="seek34(this.value)">
+      <span class="a34t" id="a34t"></span>
+      <button class="a34b a34l" id="a34l" onclick="seek34(0)">即時</button>
+      <button class="a34b" id="a34fb" onclick="AIS34.fo=!AIS34.fo;ui34()">篩選</button>
+      <button class="a34b" id="a34tb" onclick="AIS34.trail=!AIS34.trail;aisDraw25()" title="近 180 分鐘軌跡（每 10 分鐘一點）">軌跡</button></div>
+    <div class="a34m" id="a34m"></div>`;
+}
+function ui34() {
+  const s = document.getElementById('a34s'); if (!s) return;
+  const lo = min34(); s.min = lo; s.max = 0; s.value = AIS34.vt ? Math.max(lo, -Math.round((AIS25.at - AIS34.vt) / 60e3)) : 0;
+  document.getElementById('a34t').innerHTML = tLbl34();
+  document.getElementById('a34l').classList.toggle('on', !AIS34.vt);
+  const pb = document.getElementById('a34p'); pb.classList.toggle('pa', !!AIS34.play); pb.title = AIS34.play ? '暫停' : '播放近 180 分鐘';
+  document.getElementById('a34tb').classList.toggle('on', AIS34.trail);
+  const f = AIS34.f, nf = f.off.length + (f.mine ? 1 : 0) + (f.mv ? 1 : 0) + (f.q.trim() ? 1 : 0);
+  document.getElementById('a34fb').innerHTML = '篩選' + (nf ? `<i>${nf}</i>` : '');
+  document.getElementById('a34fb').classList.toggle('on', AIS34.fo);
+  const fp = document.getElementById('a34f');
+  if (fp) {
+    fp.style.display = AIS34.fo ? '' : 'none';
+    if (AIS34.fo && !fp.dataset.on) {
+      const cnt = {}; AIS25.data.forEach(p => { const c = aisCat25(p[4])[0]; cnt[c] = (cnt[c] || 0) + 1; });
+      const col = c => (AIS25.data.find(p => aisCat25(p[4])[0] === c) ? aisCat25(AIS25.data.find(p => aisCat25(p[4])[0] === c)[4])[1] : '#475569');
+      fp.innerHTML = `<div class="a34c">${CATS34.filter(c => cnt[c]).map(c => `<label><input type="checkbox" ${f.off.includes(c) ? '' : 'checked'} onchange="cat34('${c}',this.checked)"><i style="--c:${col(c)}"></i>${c}<small>${cnt[c]}</small></label>`).join('')}</div>
+        <div class="a34c"><label><input type="checkbox" ${f.mv ? 'checked' : ''} onchange="AIS34.f.mv=this.checked;aisDraw25()">只看航行中</label><label><input type="checkbox" ${f.mine ? 'checked' : ''} onchange="AIS34.f.mine=this.checked;aisDraw25()">只看本系統船舶</label>
+        <input class="a34q" placeholder="船名或 MMSI" value="${esc(f.q)}" oninput="AIS34.f.q=this.value;aisDraw25()"><a onclick="AIS34.f={off:[],mine:false,mv:false,q:''};document.getElementById('a34f').dataset.on='';aisDraw25()">清除</a></div>`;
+      fp.dataset.on = '1';
+    }
+    if (!AIS34.fo) fp.dataset.on = '';
+  }
+  document.getElementById('a34m').innerHTML = `顯示 ${AIS34.n || 0} / ${AIS25.data.length} 艘｜每 60 秒更新｜<span class="sim33" title="航港局尚未開放其他系統介接，目前以 115/12/16 航港局船位依航速、航向推算；正式資料需由港務處向航港局申請介接">示意資料</span>｜<a href="${AISPAGE33}" target="_blank" rel="noopener">航港局官方網頁</a>`;
+}
+function cat34(c, on) { const o = AIS34.f.off.filter(x => x !== c); if (!on) o.push(c); AIS34.f.off = o; aisDraw25(); }
+function seek34(v) {
+  v = +v; AIS34.vt = v >= 0 ? 0 : AIS25.at + v * 60e3;
+  if (AIS34.raf) return; AIS34.raf = requestAnimationFrame(() => { AIS34.raf = 0; aisDraw25(); });
+}
+function play34() {
+  if (AIS34.play) { clearInterval(AIS34.play); AIS34.play = null; return ui34(); }
+  if (!AIS34.vt) AIS34.vt = AIS25.at + min34() * 60e3;
+  AIS34.play = setInterval(() => {
+    if (!AIS25.on || !document.getElementById('a34s')) { clearInterval(AIS34.play); AIS34.play = null; return; }
+    const v = -Math.round((AIS25.at - AIS34.vt) / 60e3) + 2;
+    if (v >= 0) { clearInterval(AIS34.play); AIS34.play = null; AIS34.vt = 0; } else AIS34.vt = AIS25.at + v * 60e3;
+    aisDraw25();
+  }, 120);
+  aisDraw25();
+}
+aisToggle25 = function () {
+  AIS25.on = !AIS25.on; clearInterval(AIS25.timer); clearInterval(AIS34.play); AIS34.play = null; AIS34.vt = 0;
+  if (AIS25.on) {
+    AIS25.timer = setInterval(tick34, 60e3);
+    aisLoad25().then(() => { const m = typeof LMAP !== 'undefined' ? LMAP : null; if (m && m.fitBounds) try { m.fitBounds([[24.36, 118.20], [24.50, 118.48]]); } catch (e) {} aisDraw25(); });
+  } else aisDraw25();
+  if (AIS25.on && VIEW === 'pmap19' && innerWidth < 760 && PM19.side) { PM19.side = false; pmDrawSide19(); }   // 手機：收起今日動態，讓出地圖
+  ['ais25btn', 'ais34btn'].forEach(k => { const b = document.getElementById(k); if (b) b.classList.toggle('on', AIS25.on); });
+};
+const _vpm34 = VIEWS.pmap19;
+VIEWS.pmap19 = function () { return _vpm34.apply(this, arguments).replace('<span class="sp"></span>', `<span class="sp"></span><button id="ais34btn" class="btn ${AIS25.on ? 'on' : ''}" onclick="aisToggle25()" title="顯示金門周邊 AIS 船位（每 60 秒更新）">AIS 船位</button>`); };
+const _apm34 = AFTER.pmap19;
+AFTER.pmap19 = function () {
+  const foc = (typeof FOC22 !== 'undefined' && FOC22) || PM19.focus, r = _apm34 && _apm34.apply(this, arguments);
+  if (AIS25.on) setTimeout(() => { if (innerWidth < 760 && PM19.side) { PM19.side = false; pmDrawSide19(); } aisLoad25().then(() => { if (!foc && LMAP) try { LMAP.fitBounds([[24.36, 118.20], [24.50, 118.48]]); } catch (e) {} aisDraw25(); }); }, 400);
+  return r;
+};
+const _ab34 = showAbout;
+showAbout = function () { _ab34(); $('#modal .mbody')?.insertAdjacentHTML('afterbegin', `<div class="note"><b>V34</b>：AIS 船位加上近 180 分鐘軌跡（每 10 分鐘一筆）、時間線可拖拉或播放看船移動、可依船種／航行中／本系統船舶／船名篩選；「港區動態圖」也能開 AIS 船位。目前仍為示意資料，正式資料需由港務處向航港局申請介接。</div>`); };
+
 // ---------- 啟動（移到所有版本程式載入之後） ----------
 try { startApp(); } catch (e) { console.error(e); }
 try { if (me().r2 && sessionStorage.getItem('kmpop26') !== me().id) setTimeout(() => { if (!$('#modal').classList.contains('on')) pop26(me()); }, 700); } catch (e) {}
@@ -10791,6 +10965,24 @@ tr.off30 td{color:#5f6b7a}
 
 .ais25bar .sim33{color:#b42318;font-weight:700;cursor:help;border-bottom:1px dotted #b42318}
 .ais25bar .ais33o{margin-left:10px;white-space:nowrap}
+#ais34btn.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}
+.ais34{background:rgba(255,255,255,.96);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:8px 10px;font-size:13px;color:#1d2733;width:min(560px,calc(100vw - 60px));max-width:calc(100% - 20px)}
+.leaflet-bottom.leaflet-left .ais34{margin-bottom:12px}
+.a34r{display:flex;align-items:center;gap:6px}
+.a34r input[type=range]{flex:1;min-width:40px;width:40px;accent-color:#0b3a6e;cursor:pointer}
+.a34t{flex:none;min-width:96px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.a34t small{font-weight:400;color:#5b6b7f;margin-left:2px}
+.a34b{border:1px solid #c5d0dc;background:#fff;border-radius:7px;padding:4px 9px;font-size:13px;cursor:pointer;white-space:nowrap;color:#1d2733}
+.a34b.on{background:#0b3a6e;color:#fff;border-color:#0b3a6e}.a34b i{font-style:normal;background:#d92d20;color:#fff;border-radius:9px;padding:0 5px;margin-left:4px;font-size:11px}
+#a34p{width:34px;height:28px;padding:0;position:relative;flex:none}
+#a34p::before{content:'';position:absolute;left:13px;top:8px;border-left:10px solid #0b3a6e;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#a34p.pa::before{left:12px;top:8px;width:3px;height:12px;border:0;background:#0b3a6e;box-shadow:6px 0 #0b3a6e}
+.a34m{margin-top:5px;font-size:12px;color:#5b6b7f}.a34m a{color:#1d4ed8}
+.a34f{border-bottom:1px solid #e3e8ef;margin-bottom:7px;padding-bottom:6px}
+.a34c{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-bottom:4px}
+.a34c label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.a34c label i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c)}.a34c label small{color:#8593a3}
+.a34q{border:1px solid #c5d0dc;border-radius:7px;padding:3px 8px;font-size:13px;width:130px}.a34c a{color:#1d4ed8;cursor:pointer}
+@media (max-width:600px){.a34t small{display:none}.a34t{min-width:0;font-size:12px}.a34b{padding:4px 7px}.a34r{gap:4px}}
 </style>
 </body>
 </html>
